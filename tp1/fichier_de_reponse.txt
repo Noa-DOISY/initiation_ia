@@ -1,0 +1,57 @@
+1 - Decouverte de code
+
+Question 1 : 
+
+C'est un parcours en profondeur car on parcours le dernier élément de la liste(celui-ci etant le dernier élément ajouté)
+
+2 - Ajout d'options pour choisir le mode de recherche 
+
+3 - 
+
+Question 1 :
+
+maze1.txt
+
+-d : 11 
+-b : 11 
+-a : 11
+
+les 3 methodes trouvent parcours le même nombre de case
+
+maze2.txt
+
+-d : 194
+-b : 77 
+-a : 63
+
+La methode a est plus optimal que les 2 autres
+
+maze3.txt
+
+-d : 17 
+-b : 6 
+-a : 6
+
+Les methodes a et b sont plus optimal que la d
+
+
+maze4.txt
+
+-d : 63 
+-b : 175 
+-a : 162
+
+La methode d est plus optimal que les 2 autres
+
+maze5.txt
+
+-d : 295 
+-b : 170 
+-a : 172
+
+La methode b est plus optimal que les 2 autres
+la difference entre la a et b s'explique a un choix qui a du etre fait entre 2 valeurs egales concernant ce labyrinthe
+
+Question 2 
+
+Pour les parcours a et b oui car les solutions trouvé garrentissent le chemin final le plus court possible alors que la solution d, peut des fois parcourir moins de case mais ne garentie pas forcement le chemin le plus cours a la fin. (exemple de maze4.txt) 
