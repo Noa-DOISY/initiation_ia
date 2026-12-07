@@ -26,3 +26,40 @@ Après exécution de `python clue.py -c` (vérification de modèles / model chec
   library: YES
   knife: YES
 C'est-à-dire : Miss Scarlet (Mademoiselle Rose), dans la bibliothèque (library), avec le couteau (knife).
+
+
+Partie 2 : Résolution d'énigmes (Chevaliers et Valets - puzzle.py)
+------------------------------------------------------------------
+
+Question 1 :
+Pour chaque personnage X, on encode les règles du problème par :
+- (XChevalier ∨ XValet) ∧ ¬(XChevalier ∧ XValet)
+- Si X prononce une phrase P : (XChevalier => P) ∧ (XValet => ¬P)
+
+Solutions obtenues avec `python puzzle.py -c` :
+
+Enigme 1 :
+  - Modélisation : A affirme (AValet ∨ BValet), B ne dit rien.
+  - Solution trouvée :
+    A est un chevalier
+    B est un valet
+
+Enigme 2 :
+  - Modélisation : A affirme (AValet ∧ BValet), B affirme ((AChevalier ∧ BValet) ∨ (AValet ∧ BChevalier)).
+  - Solution trouvée :
+    A est un valet
+    B est un chevalier
+
+Enigme 3 :
+  - Modélisation : A affirme BValet, B affirme qu'exactement l'un des trois est chevalier, C affirme (AChevalier ∨ BChevalier ∨ CChevalier).
+  - Solution trouvée :
+    A est un chevalier
+    B est un valet
+    C est un chevalier
+
+Enigme 4 :
+  - Modélisation : A dit soit "Je suis un chevalier", soit "Je suis un valet". B affirme que A a dit "Je suis un valet" (ce qui est impossible aussi bien pour un chevalier que pour un valet, donc B ment). B affirme aussi CValet (faux, donc C est chevalier), et C affirme AChevalier (vrai, donc A est chevalier).
+  - Solution trouvée :
+    A est un chevalier
+    B est un valet
+    C est un chevalier

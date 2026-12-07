@@ -14,16 +14,34 @@ CValet = Symbol("C est un valet")
 # A dit "Je suis un valet ou l'autre personne est un valet."
 # B ne dit rien.
 knowledge1 = And(
-    # TODO
+    # Règles de base : chaque personnage est soit chevalier, soit valet (et pas les deux)
+    Or(AChevalier, AValet),
+    Or(BChevalier, BValet),
+    Not(And(AChevalier, AValet)),
+    Not(And(BChevalier, BValet)),
 
+    # Propos de A : "Je suis un valet ou B est un valet."
+    Implication(AChevalier, Or(AValet, BValet)),
+    Implication(AValet, Not(Or(AValet, BValet)))
 )
 
 # Énigme 2
 # A dit "Nous sommes tous les deux des valets."
 # B dit "L'un d'entre nous exactement est un chevalier."
 knowledge2 = And(
-    # TODO
+    # Règles de base : chaque personnage est soit chevalier, soit valet (et pas les deux)
+    Or(AChevalier, AValet),
+    Or(BChevalier, BValet),
+    Not(And(AChevalier, AValet)),
+    Not(And(BChevalier, BValet)),
 
+    # Propos de A : "Nous sommes tous les deux des valets."
+    Implication(AChevalier, And(AValet, BValet)),
+    Implication(AValet, Not(And(AValet, BValet))),
+
+    # Propos de B : "L'un d'entre nous exactement est un chevalier."
+    Implication(BChevalier, Or(And(AChevalier, BValet), And(AValet, BChevalier))),
+    Implication(BValet, Not(Or(And(AChevalier, BValet), And(AValet, BChevalier))))
 )
 
 # Énigme 3
@@ -31,18 +49,74 @@ knowledge2 = And(
 # B dit "L'un d'entre nous exactement est un chevalier."
 # C dit "Au moins l'un d'entre nous est un chevalier."
 knowledge3 = And(
-    # TODO
+    # Règles de base : chaque personnage est soit chevalier, soit valet (et pas les deux)
+    Or(AChevalier, AValet),
+    Or(BChevalier, BValet),
+    Or(CChevalier, CValet),
+    Not(And(AChevalier, AValet)),
+    Not(And(BChevalier, BValet)),
+    Not(And(CChevalier, CValet)),
 
+    # Propos de A : "B est un valet."
+    Implication(AChevalier, BValet),
+    Implication(AValet, Not(BValet)),
+
+    # Propos de B : "L'un d'entre nous exactement est un chevalier."
+    Implication(
+        BChevalier,
+        Or(
+            And(AChevalier, BValet, CValet),
+            And(AValet, BChevalier, CValet),
+            And(AValet, BValet, CChevalier)
+        )
+    ),
+    Implication(
+        BValet,
+        Not(Or(
+            And(AChevalier, BValet, CValet),
+            And(AValet, BChevalier, CValet),
+            And(AValet, BValet, CChevalier)
+        ))
+    ),
+
+    # Propos de C : "Au moins l'un d'entre nous est un chevalier."
+    Implication(CChevalier, Or(AChevalier, BChevalier, CChevalier)),
+    Implication(CValet, Not(Or(AChevalier, BChevalier, CChevalier)))
 )
 
-# Énigme 3
+# Énigme 4
 # A dit parfois "Je suis un chevalier" ou "Je suis un valet.", mais on ne sait pas qui il est.
 # B dit "A dit : 'Je suis un valet'."
 # B dit "C est un valet."
 # C dit "A est un chevalier."
 knowledge4 = And(
-    # TODO
-    
+    # Règles de base : chaque personnage est soit chevalier, soit valet (et pas les deux)
+    Or(AChevalier, AValet),
+    Or(BChevalier, BValet),
+    Or(CChevalier, CValet),
+    Not(And(AChevalier, AValet)),
+    Not(And(BChevalier, BValet)),
+    Not(And(CChevalier, CValet)),
+
+    # Propos de A : A dit soit "Je suis un chevalier", soit "Je suis un valet"
+    Or(
+        # Cas 1 : A dit "Je suis un chevalier"
+        And(Implication(AChevalier, AChevalier), Implication(AValet, Not(AChevalier))),
+        # Cas 2 : A dit "Je suis un valet"
+        And(Implication(AChevalier, AValet), Implication(AValet, Not(AValet)))
+    ),
+
+    # Premier propos de B : "A dit : 'Je suis un valet'."
+    Implication(BChevalier, And(Implication(AChevalier, AValet), Implication(AValet, Not(AValet)))),
+    Implication(BValet, Not(And(Implication(AChevalier, AValet), Implication(AValet, Not(AValet))))),
+
+    # Second propos de B : "C est un valet."
+    Implication(BChevalier, CValet),
+    Implication(BValet, Not(CValet)),
+
+    # Propos de C : "A est un chevalier."
+    Implication(CChevalier, AChevalier),
+    Implication(CValet, Not(AChevalier))
 )
 
 
