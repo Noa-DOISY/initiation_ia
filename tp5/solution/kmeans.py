@@ -131,10 +131,9 @@ def reduce_2D(data):
     Args:
         data: input data as array
     """
-    # TODO: initialize PCA
-    method = None
-    # TODO: apply PCA
-    data_2d = None
+    # Réduction de dimensionnalité par ACP (PCA) vers les 2 composantes principales
+    method = PCA(n_components=2, random_state=42)
+    data_2d = method.fit_transform(data)
 
     return (data_2d, method)
 
@@ -283,7 +282,7 @@ for PREPROCESS_NAME in ["BOW"]:
     os.makedirs(SUB_DIR, exist_ok=True)
 
     text_data = preprocess(sample_df["text"].tolist(), PREPROCESS_NAME)
-    # text_data_2D, pca = reduce_2D(text_data)
+    text_data_2D, pca = reduce_2D(text_data)
 
     for NBR_CLUSTER in [2, 4]:
         print("> Nombre de clusters:", NBR_CLUSTER)
@@ -293,20 +292,27 @@ for PREPROCESS_NAME in ["BOW"]:
         for current_iter in [1, 2, 4, 6, 8, 10]:
             print("> Itération n°", current_iter)
 
-            # Clustering k-Means sur toutes les dimensions
+            # 1) Clustering sur toutes les dimensions puis réduction PCA pour visualiser
             preds, kmeans = cluster(text_data, NBR_CLUSTER, current_iter)
+            # 2) Clustering directement sur les 2 premières dimensions issues de la PCA
+            preds_2d, kmeans_2d = cluster(text_data_2D, NBR_CLUSTER, current_iter)
 
-            # Calcul du score de pureté
+            # Calcul des scores de pureté pour les deux configurations
             purete = purity_score(ref_labels, preds)
-            purity_data.append(purete)
-            iter_data.append(current_iter)
-            print(f"  Pureté (toutes dimensions) : {purete:.4f}")
+            purete_2d = purity_score(ref_labels, preds_2d)
 
-            # TODO: scatter plot for predictions made from data for all dimensions, then for first 2D
+            purity_data.append(purete)
+            purity_data_2D.append(purete_2d)
+            iter_data.append(current_iter)
+            print(f"  Pureté (toutes dimensions) : {purete:.4f} | Pureté (PCA 2D) : {purete_2d:.4f}")
+
+            # Génération des nuages de points pour les deux configurations
             img_model = f"{SUB_DIR}/plot_MODEL={model_name_short}_N={NBR_CLUSTER}_STEP={current_iter}.png"
             img_model_2D = f"{SUB_DIR}/plot_MODEL={model_name_short}2D_N={NBR_CLUSTER}_STEP={current_iter}_2D.png"
+            scatter_plot(text_data_2D, ref_labels, preds, pca, kmeans, img_model)
+            scatter_plot(text_data_2D, ref_labels, preds_2d, None, kmeans_2d, img_model_2D)
 
         purity_config_lst.append((purity_data, iter_data, f"{model_name_short}_N={NBR_CLUSTER}"))
-        # purity_config_lst.append((purity_data_2D, iter_data, f"{model_name_short}2D_N={NBR_CLUSTER}"))
+        purity_config_lst.append((purity_data_2D, iter_data, f"{model_name_short}2D_N={NBR_CLUSTER}"))
 
 scores_plot(purity_config_lst)
