@@ -471,54 +471,103 @@ def convert_to_CNF(proposition):
 
 def resolve(c1, c2):
     """Apply resolution inference to two clauses, assuming they are sorted with get_sort_key."""
-    """e.g. A∨B∨¬D and ¬B∨C becomes [A∨C] """
+    """e.g. A∨B∨¬D and ¬B∨C becomes [A∨C∨¬D] """
     # Extract literals from clauses (c1 and c2 are Or objects or single literals)
     literals1 = c1.disjuncts if isinstance(c1, Or) else [c1]
     literals2 = c2.disjuncts if isinstance(c2, Or) else [c2]
 
     resolvents = set()  # Use a set to avoid duplicates
 
-    # Iterate over literals in c1 and c2
-    i, j = 0, 0
-    while i < len(literals1) and j < len(literals2):
-        lit1 = literals1[i]
-        lit2 = literals2[j]
-
-        # Check if lit1 and lit2 are complementary
-        if (isinstance(lit1, Not) and lit1.operand == lit2) or (isinstance(lit2, Not) and lit2.operand == lit1):
-            # Remove lit1 and lit2, combine the rest
-            new_literals = [l for l in literals1 if l != lit1] + [l for l in literals2 if l != lit2]
-            if not new_literals:
-                resolvents.add(Empty())  # Empty clause (False)
-            elif len(new_literals) == 1:
-                resolvents.add(new_literals[0])
-            else:
-                # Flatten and sort the new literals
-                flattened = flatten(Or(*new_literals))
-                if isinstance(flattened, Or):
-                    resolvents.add(flattened)
+    # Iterate over all pairs of literals in c1 and c2 to never miss complementary literals
+    for lit1 in literals1:
+        for lit2 in literals2:
+            # Check if lit1 and lit2 are complementary
+            if (isinstance(lit1, Not) and lit1.operand == lit2) or (isinstance(lit2, Not) and lit2.operand == lit1):
+                # Remove lit1 and lit2, combine the rest
+                new_literals = [l for l in literals1 if l != lit1] + [l for l in literals2 if l != lit2]
+                if not new_literals:
+                    resolvents.add(Empty())  # Empty clause (False)
+                elif len(new_literals) == 1:
+                    resolvents.add(new_literals[0])
                 else:
-                    resolvents.add(flattened)
-            # Move both pointers forward
-            i += 1
-            j += 1
-        elif get_sort_key(lit1) < get_sort_key(lit2):
-            # Move pointer in literals1 forward
-            i += 1
-        else:
-            # Move pointer in literals2 forward
-            j += 1
+                    # Deduplicate, filter Empty() and sort the new literals
+                    unique_literals = [item for item in dict.fromkeys(new_literals) if not isinstance(item, Empty)]
+                    if not unique_literals:
+                        resolvents.add(Empty())
+                    elif len(unique_literals) == 1:
+                        resolvents.add(unique_literals[0])
+                    else:
+                        resolvents.add(Or(*sorted(unique_literals, key=get_sort_key)))
 
     # Convert resolvents to a list and return
     return list(resolvents)
+
+
+def is_tautology(clause):
+    """Check if a clause is a tautology (contains both X and ¬X)."""
+    if not isinstance(clause, Or):
+        return False
+    litteraux = set(clause.disjuncts)
+    for lit in litteraux:
+        if isinstance(lit, Not) and lit.operand in litteraux:
+            return True
+    return False
 
 
 def resolution_inference(knowledge, query):
     """Apply inference rules and resolution to prove knowledge base entails query."""
     """Return True if knowledge base entails query; False otherwise"""
     """NB: Use the naive algorithm based on the description of the practical session"""
-    raise NotImplementedError
-    # TODO
+    # Démonstration par l'absurde : conversion de (KB ∧ ¬alpha) en forme normale conjonctive (CNF)
+    cnf = convert_to_CNF(And(knowledge, Not(query)))
+
+    if isinstance(cnf, And):
+        clauses = set(cnf.conjuncts)
+    else:
+        clauses = {cnf}
+
+    # Si la clause vide est déjà présente dès la conversion CNF
+    if Empty() in clauses:
+        return True
+
+    # On ignore les clauses tautologiques (du type A ∨ ¬A), toujours vraies et inutiles pour dériver False
+    clauses = {c for c in clauses if not is_tautology(c)}
+    anciennes_clauses = set()
+
+    while True:
+        new_clauses = set()
+        clauses_recentes = list(clauses - anciennes_clauses)
+        clauses_precedentes = list(anciennes_clauses)
+
+        for i in range(len(clauses_recentes)):
+            c1 = clauses_recentes[i]
+
+            # Résolution entre chaque nouvelle clause et les clauses des itérations précédentes
+            for c2 in clauses_precedentes:
+                resolvents = resolve(c1, c2)
+                if Empty() in resolvents:
+                    return True
+                for r in resolvents:
+                    if not is_tautology(r):
+                        new_clauses.add(r)
+
+            # Résolution des nouvelles clauses entre elles
+            for j in range(i + 1, len(clauses_recentes)):
+                c2 = clauses_recentes[j]
+                resolvents = resolve(c1, c2)
+                if Empty() in resolvents:
+                    return True
+                for r in resolvents:
+                    if not is_tautology(r):
+                        new_clauses.add(r)
+
+        # Si aucune nouvelle clause n'a pu être générée, l'implication n'est pas démontrée
+        if new_clauses.issubset(clauses):
+            return False
+
+        anciennes_clauses = clauses.copy()
+        clauses = clauses.union(new_clauses)
+
 
 def model_check(knowledge, query):
     """Checks if knowledge base entails query."""
