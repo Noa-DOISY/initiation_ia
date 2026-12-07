@@ -8,6 +8,15 @@ class Node():
         self.action = action
 
 
+class NodePriority(Node):
+    """Noeud enrichi du coût parcouru (cost) et de l'évaluation f = cost + h (value) pour A*."""
+
+    def __init__(self, state, parent, action, cost, value):
+        super().__init__(state, parent, action)
+        self.cost = cost
+        self.value = value
+
+
 class StackFrontier():
     """Frontière gérée comme une pile (LIFO) pour le parcours en profondeur."""
 
@@ -43,6 +52,20 @@ class QueueFrontier(StackFrontier):
             node = self.frontier[0]
             self.frontier = self.frontier[1:]
             return node
+
+
+class PriorityQueueFrontier(StackFrontier):
+    """Frontière à priorité pour A* : retire le noeud ayant la plus petite valeur (coût + heuristique)."""
+
+    def remove(self):
+        if self.empty():
+            raise Exception("empty frontier")
+        else:
+            meilleur_index = 0
+            for i in range(1, len(self.frontier)):
+                if self.frontier[i].value < self.frontier[meilleur_index].value:
+                    meilleur_index = i
+            return self.frontier.pop(meilleur_index)
 
 
 class Maze():
@@ -122,14 +145,27 @@ class Maze():
         return result
 
 
+    def h(self, node):
+        """Heuristique de Manhattan : distance |x_B - x_N| + |y_B - y_N| vers l'arrivée."""
+        ligne_noeud, col_noeud = node.state
+        ligne_but, col_but = self.goal
+        return abs(ligne_but - ligne_noeud) + abs(col_but - col_noeud)
+
+
     def solve(self, type_frontier=StackFrontier):
         """Finds a solution to maze, if one exists."""
 
         # Keep track of number of states explored
         self.num_explored = 0
 
+        # Création du noeud de départ (avec coût 0 et heuristique si recherche A*)
+        if type_frontier == PriorityQueueFrontier:
+            start = NodePriority(state=self.start, parent=None, action=None, cost=0, value=0)
+            start.value = self.h(start)
+        else:
+            start = Node(state=self.start, parent=None, action=None)
+
         # Initialize frontier to just the starting position
-        start = Node(state=self.start, parent=None, action=None)
         frontier = type_frontier()
         frontier.add(start)
 
@@ -166,7 +202,12 @@ class Maze():
             # Add neighbors to frontier
             for action, state in self.neighbors(node.state):
                 if not frontier.contains_state(state) and state not in self.explored:
-                    child = Node(state=state, parent=node, action=action)
+                    if type_frontier == PriorityQueueFrontier:
+                        cout_enfant = node.cost + 1
+                        child = NodePriority(state=state, parent=node, action=action, cost=cout_enfant, value=0)
+                        child.value = cout_enfant + self.h(child)
+                    else:
+                        child = Node(state=state, parent=node, action=action)
                     frontier.add(child)
 
 
@@ -243,7 +284,7 @@ if __name__ == "__main__":
     if args.breadth_first:
         type_frontiere = QueueFrontier
     elif args.a_star:
-        raise NotImplementedError("A* sera implémenté à l'étape 3")
+        type_frontiere = PriorityQueueFrontier
 
     m = Maze(args.fichier)
     print("Maze:")
