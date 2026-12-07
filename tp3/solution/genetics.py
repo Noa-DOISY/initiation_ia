@@ -142,39 +142,99 @@ def get_probs_gene(varNameChild, evidenceNameFather, evidenceNameMother):
     )
     return cpd
 
-#  +----------------+-----+-----+-----+-----+-----+-----+-----+-----+-----+
-#  | Gene_Father    |  2  |  2  |  2  |  1  |  1  |  1  |  0  |  0  |  0  |
-#  +----------------+-----+-----+-----+-----+-----+-----+-----+-----+-----+
-#  | Gene_Mother    |  2  |  1  |  0  |  2  |  1  |  0  |  2  |  1  |  0  |
-#  +----------------+-----+-----+-----+-----+-----+-----+-----+-----+-----+
-#  | Gene_Child=2   | 0.9801 0.495 0.0099 0.495 0.25 0.005 0.0099 0.005 0.0001 |
-#  +----------------+-----+-----+-----+-----+-----+-----+-----+-----+-----+
-#  | Gene_Child=1   | 0.0198 0.500 0.9802 0.500 0.50 0.495 0.9802 0.495 0.0198 |
-#  +----------------+-----+-----+-----+-----+-----+-----+-----+-----+-----+
-#  | Gene_Child=0   | 0.0001 0.005 0.0099 0.005 0.25 0.500 0.0099 0.500 0.9801 |
-#  +----------------+-----+-----+-----+-----+-----+-----+-----+-----+-----+
-
 
 #--------------------Create a Bayesian Network for family n°1 --------------------------------
 
-# model1 = DiscreteBayesianNetwork()
-# model1.add_cpds()
-# model1.check_model()
+print("=== Famille n°1 ===")
+membres_famille1 = ['Leto', 'Jessica', 'Paul', 'Alia']
 
-# viz = model1.to_graphviz()
-# viz.draw('family1.png', prog='dot')
+model1 = DiscreteBayesianNetwork()
+
+# Relations d'hérédité entre parents (Leto, Jessica) et enfants (Paul, Alia)
+model1.add_edges_from([
+    ('G_Leto', 'G_Paul'),
+    ('G_Jessica', 'G_Paul'),
+    ('G_Leto', 'G_Alia'),
+    ('G_Jessica', 'G_Alia')
+])
+
+# Relations entre le nombre de gènes mutés G_p et le trait observé T_p
+for personne in membres_famille1:
+    model1.add_edge('G_' + personne, 'T_' + personne)
+
+# Distributions des gènes (ancêtres et enfants)
+cpd_leto = get_probs_gene_ancestor('G_Leto')
+cpd_jessica = get_probs_gene_ancestor('G_Jessica')
+cpd_paul = get_probs_gene('G_Paul', 'G_Leto', 'G_Jessica')
+cpd_alia = get_probs_gene('G_Alia', 'G_Leto', 'G_Jessica')
+
+# Distributions des traits pour chaque membre
+cpd_traits_f1 = [
+    get_probs_trait('T_' + personne, 'G_' + personne)
+    for personne in membres_famille1
+]
+
+model1.add_cpds(
+    cpd_leto, cpd_jessica,
+    cpd_paul, cpd_alia,
+    *cpd_traits_f1
+)
+
+print("Vérification model1.check_model() :", model1.check_model())
+
+try:
+    viz1 = model1.to_graphviz()
+    viz1.draw('family1.png', prog='dot')
+    print("Graphe exporté dans 'family1.png'.")
+except Exception as err:
+    print(f"Export graphique 'family1.png' ignoré (Graphviz/pygraphviz indisponible : {err})")
 
 
 #--------------------Inference for family n°1 --------------------------------
 
 # Exact inference
-# infer = VariableElimination(model1)
+infer1 = VariableElimination(model1)
 
-# Calculate predictions based on the evidence provided by the Trait variables
+# Question 2 : Prédiction de G_Paul sachant les valeurs observées de T pour toute la famille
+# (Figure 3 : Jessica* et Alia* présentent le trait 'oui', Leto et Paul ont 'non')
+evidence_traits_f1 = {
+    'T_Leto': 'non',
+    'T_Jessica': 'oui',
+    'T_Paul': 'non',
+    'T_Alia': 'oui'
+}
 
-# Calculate predictions based on the evidence provided by the Trait variables and knowing that Jessica and Alia have resp. 1 and 2 genes
+res_f1_q2 = infer1.query(variables=['G_Paul'], evidence=evidence_traits_f1)
+print("\n[Famille 1 - Q2] Inférence exacte P(G_Paul | T) :")
+print(res_f1_q2)
 
-# Approximate inference
+# Question 3 : Prédiction de G_Paul sachant T ainsi que G_Jessica = 1 et G_Alia = 2
+evidence_complete_f1 = {
+    **evidence_traits_f1,
+    'G_Jessica': 1,
+    'G_Alia': 2
+}
+
+res_f1_q3 = infer1.query(variables=['G_Paul'], evidence=evidence_complete_f1)
+print("\n[Famille 1 - Q3] Inférence exacte P(G_Paul | T, G_Jessica=1, G_Alia=2) :")
+print(res_f1_q3)
+
+# Question 4 : Inférence approchée par échantillonnage (rejection sampling)
+sampler1 = BayesianModelSampling(model1)
+evidence_states_f1 = [
+    State(var=nom_var, state=val)
+    for nom_var, val in evidence_complete_f1.items()
+]
+
+nb_echantillons = 5000
+print(f"\n[Famille 1 - Q4] Échantillonnage à rejet en cours ({nb_echantillons} échantillons valides à collecter)...")
+echantillons_f1 = sampler1.rejection_sample(evidence=evidence_states_f1, size=nb_echantillons)
+comptage_paul = echantillons_f1['G_Paul'].value_counts()
+
+print(f"\n[Famille 1 - Q4] Inférence approchée par échantillonnage ({nb_echantillons} échantillons retenus) :")
+for nb_genes in [2, 1, 0]:
+    proba_approx = comptage_paul.get(nb_genes, 0) / len(echantillons_f1)
+    print(f"  P(G_Paul = {nb_genes} | T, G_Jessica=1, G_Alia=2) ≈ {proba_approx:.4f}")
 
 
 #--------------------Create a Bayesian Network for family n°2 --------------------------------
