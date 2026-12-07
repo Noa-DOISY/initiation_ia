@@ -1,0 +1,23 @@
+TP 1 - Recherche de solutions dans un labyrinthe
+================================================
+
+1 - Découverte du code fourni
+-----------------------------
+
+Question 1 : Examinez le code de solve() et de StackFrontier. La méthode de
+recherche codée correspond-elle à un parcours en profondeur ou en largeur ?
+
+Réponse :
+La méthode de recherche codée correspond à un parcours en profondeur (Depth-First
+Search, ou DFS).
+
+En effet, la classe StackFrontier gère la frontière comme une pile LIFO
+(Last In, First Out - dernier entré, premier sorti) :
+- la méthode add() ajoute chaque nouveau noeud à la fin de la liste
+  (self.frontier.append(node)) ;
+- la méthode remove() retire et renvoie le dernier élément de la liste
+  (self.frontier[-1]).
+
+Ainsi, dans solve(), l'algorithme explore toujours en priorité l'un des voisins
+du noeud le plus récemment découvert, en s'enfonçant jusqu'au bout d'un chemin
+avant de revenir en arrière (backtracking) lorsqu'il rencontre une impasse.
