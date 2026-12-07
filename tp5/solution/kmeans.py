@@ -62,8 +62,10 @@ def preprocess(text_data, option):
         option: type of encoder to transform categorical data
     """
     if option == "BOW":
-        # TODO: use CountVectorizer to have one-hot encoding to represent bag-of-words
-        data = None
+        # Construction du vocabulaire et vectorisation en sac de mots (matrice dense)
+        vectoriseur = CountVectorizer()
+        vectoriseur.fit(text_data)
+        data = vectoriseur.transform(text_data).toarray()
     else:
         # TODO: use SentenceTransformer to have embedding vectors
         data = None
@@ -105,11 +107,17 @@ def cluster(data, nb_cluster, current_iter):
         nb_cluster: number of clusters
         current_iter: current iteration
     """
-    # TODO: create KMeans object
-    kmeans = None
+    # Instanciation de KMeans reproductible avec initialisation aléatoire unique
+    kmeans = KMeans(
+        n_clusters=nb_cluster,
+        random_state=42,
+        max_iter=current_iter,
+        init="random",
+        n_init=1,
+    )
 
-    # TODO: predict labels
-    preds_label = None
+    # Apprentissage des clusters et prédiction des étiquettes
+    preds_label = kmeans.fit_predict(data).tolist()
     return (preds_label, kmeans)
 
 
@@ -237,52 +245,68 @@ def scores_plot(data_lines):
         data_lines: list of triplets for each configuration
         (list of purity scores, list of iterations, label)
     """
+    # Tracé d'une courbe de pureté en fonction des itérations pour chaque configuration
+    for purities, iterations, label in data_lines:
+        plt.plot(iterations, purities, marker="o", label=label)
 
-    # TODO: plot each line
+    plt.xlabel("Nombre d'itérations")
+    plt.ylabel("Score de pureté")
+    plt.title("Évolution du score de pureté selon le nombre d'itérations")
 
-    # TODO: show legend at the center of the image
+    # Affichage de la légende au centre de l'image
+    plt.legend(loc="center")
 
-    # TODO: save figure
-
+    # Sauvegarde du graphique
+    os.makedirs("./plots", exist_ok=True)
+    plt.savefig("./plots/plot_purity.png")
     plt.clf()
 
 
 sample_df = sample(load_data("./data/Test.csv"))
 
-# Suite du pipeline désactivée à l'étape 1 (implémentée aux étapes suivantes)
-# ref_labels = []
-# purity_config_lst = []
-#
-# for PREPROCESS_NAME in ["BOW"]:
-# # for PREPROCESS_NAME in ["BOW", "thenlper/gte-small"]:
-#     print("#" * 25)
-#     print(f">>> Prétraitement: {PREPROCESS_NAME} <<<")
-#     print("#" * 25)
-#
-#     # test_preprocess(PREPROCESS_NAME)
-#
-#     model_name_short = PREPROCESS_NAME.replace("/", "-")
-#     SUB_DIR = f"./plots/{model_name_short}"
-#     os.makedirs(SUB_DIR, exist_ok=True)
-#
-#     # text_data = preprocess(sample_df["text"].tolist(), PREPROCESS_NAME)
-#     # text_data_2D, pca = reduce_2D(text_data)
-#
-#     for NBR_CLUSTER in [2, 4]:
-#         print("> Nombre de clusters:", NBR_CLUSTER)
-#
-#         purity_data, purity_data_2D, iter_data = [], [], []
-#
-#         for current_iter in [1, 2, 4, 6, 8, 10]:
-#             print("> Itération n°", current_iter)
-#
-#             # TODO: make predictions for all dimensions, then (exercise 5) for first 2D
-#             # TODO: compute purities from predictions
-#             # TODO: scatter plot for predictions made from data for all dimensions, then for first 2D
-#             img_model = f"{SUB_DIR}/plot_MODEL={model_name_short}_N={NBR_CLUSTER}_STEP={current_iter}.png"
-#             img_model_2D = f"{SUB_DIR}/plot_MODEL={model_name_short}2D_N={NBR_CLUSTER}_STEP={current_iter}_2D.png"
-#
-#         purity_config_lst.append((purity_data, iter_data, f"{model_name_short}_N={NBR_CLUSTER}"))
-#         purity_config_lst.append((purity_data_2D, iter_data, f"{model_name_short}2D_N={NBR_CLUSTER}"))
-#
-# scores_plot(purity_config_lst)
+# Récupération des étiquettes de référence sous forme de liste
+ref_labels = sample_df["label"].tolist()
+
+# Stockage des scores de pureté et des numéros d'itération pour chaque configuration
+purity_config_lst = []
+
+for PREPROCESS_NAME in ["BOW"]:
+# for PREPROCESS_NAME in ["BOW", "thenlper/gte-small"]:
+    print("#" * 25)
+    print(f">>> Prétraitement: {PREPROCESS_NAME} <<<")
+    print("#" * 25)
+
+    test_preprocess(PREPROCESS_NAME)
+
+    model_name_short = PREPROCESS_NAME.replace("/", "-")
+    SUB_DIR = f"./plots/{model_name_short}"
+    os.makedirs(SUB_DIR, exist_ok=True)
+
+    text_data = preprocess(sample_df["text"].tolist(), PREPROCESS_NAME)
+    # text_data_2D, pca = reduce_2D(text_data)
+
+    for NBR_CLUSTER in [2, 4]:
+        print("> Nombre de clusters:", NBR_CLUSTER)
+
+        purity_data, purity_data_2D, iter_data = [], [], []
+
+        for current_iter in [1, 2, 4, 6, 8, 10]:
+            print("> Itération n°", current_iter)
+
+            # Clustering k-Means sur toutes les dimensions
+            preds, kmeans = cluster(text_data, NBR_CLUSTER, current_iter)
+
+            # Calcul du score de pureté
+            purete = purity_score(ref_labels, preds)
+            purity_data.append(purete)
+            iter_data.append(current_iter)
+            print(f"  Pureté (toutes dimensions) : {purete:.4f}")
+
+            # TODO: scatter plot for predictions made from data for all dimensions, then for first 2D
+            img_model = f"{SUB_DIR}/plot_MODEL={model_name_short}_N={NBR_CLUSTER}_STEP={current_iter}.png"
+            img_model_2D = f"{SUB_DIR}/plot_MODEL={model_name_short}2D_N={NBR_CLUSTER}_STEP={current_iter}_2D.png"
+
+        purity_config_lst.append((purity_data, iter_data, f"{model_name_short}_N={NBR_CLUSTER}"))
+        # purity_config_lst.append((purity_data_2D, iter_data, f"{model_name_short}2D_N={NBR_CLUSTER}"))
+
+scores_plot(purity_config_lst)
