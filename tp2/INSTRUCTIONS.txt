@@ -1,0 +1,90 @@
+========================================================================
+TP 2 - Connaissances en logique des propositions (INSTRUCTIONS)
+========================================================================
+
+1. ORGANISATION DU DOSSIER tp2/
+-------------------------------
+Le dossier tp2/ est organisé de la manière suivante :
+
+  tp2/
+  ├── tp2.pdf              # Sujet officiel du TP 2
+  ├── TP2(1).zip           # Première archive fournie pour le TP
+  ├── TP2(2).zip           # Archive officielle mise à jour (tri déterministe CNF)
+  ├── INSTRUCTIONS.txt     # Ce guide d'utilisation et de vérification
+  ├── base/                # Code initial non modifié (extrait de TP2(2).zip)
+  │   ├── clue.py
+  │   ├── logic.py
+  │   ├── puzzle.py
+  │   └── test-resolution.py
+  └── solution/            # Travail complet du TP (code final + réponses)
+      ├── clue.py
+      ├── logic.py         # Conversion CNF + inférence par résolution complète
+      ├── puzzle.py        # Modélisation logique des 4 énigmes Chevaliers/Valets
+      ├── test-resolution.py
+      └── reponses.txt     # Réponses détaillées aux questions des parties 1 à 3
+
+
+2. PRÉREQUIS ET ENVIRONNEMENT PYTHON
+------------------------------------
+Ce TP utilise uniquement la bibliothèque standard de Python 3 (`itertools`,
+`functools`, `argparse`). Aucune bibliothèque externe n'est requise.
+
+Vous pouvez utiliser Python 3 directement ou l'environnement Conda du cours :
+  conda activate init-IA
+
+
+3. EXÉCUTION ET COMMANDES DE VÉRIFICATION
+-----------------------------------------
+Placez-vous dans le dossier contenant la solution :
+
+  cd tp2/solution
+
+A) Partie 1 - Vérification sur le jeu Cluedo (Model Checking `-c`) :
+   Commande :
+     python clue.py -c
+
+   Sortie attendue :
+     MsScarlet: YES
+     library: YES
+     knife: YES
+
+B) Partie 2 - Résolution des 4 énigmes Chevaliers et Valets (Model Checking `-c`) :
+   Commande :
+     python puzzle.py -c
+
+   Sortie attendue :
+     Enigme 1
+         A est un chevalier
+         B est un valet
+     Enigme 2
+         A est un valet
+         B est un chevalier
+     Enigme 3
+         A est un chevalier
+         B est un valet
+         C est un chevalier
+     Enigme 4
+         A est un chevalier
+         B est un valet
+         C est un chevalier
+
+C) Partie 3 - Test unitaire de la conversion CNF et de la résolution :
+   Commande :
+     python test-resolution.py
+
+   Sortie attendue :
+     ((B1) ∨  (P1)) ∧ ((B1) ∨  (P2))
+     ((B1) ∨  (¬(P1))) ∧ ((B1) ∨  (¬(P2))) ∧ ((¬(B1)) ∨  (P1) ∨  (P2))
+     (¬C) ∧ (A ∨  (¬C)) ∧ (B ∨  (¬C))
+     A ∧ C ∧ (A ∨  B ∨  D) ∧ ((A ∧ D) ∨  (B ∧ C ∧ (E ∨  (G ∧ Z ∧ (F ∨  H ∨  T)))))
+     A ∧ C ∧ (A ∨  B) ∧ (A ∨  B ∨  D) ∧ (A ∨  C) ∧ (A ∨  E ∨  F ∨  H ∨  T) ∧ (A ∨  E ∨  G) ∧ (A ∨  E ∨  Z) ∧ (B ∨  D) ∧ (C ∨  D) ∧ (D ∨  E ∨  F ∨  H ∨  T) ∧ (D ∨  E ∨  G) ∧ (D ∨  E ∨  Z)
+     (¬(B1)) ∧ (P1) ∧ ((B1) ∨  (¬(P1))) ∧ ((B1) ∨  (¬(P2))) ∧ ((¬(B1)) ∨  (P1) ∨  (P2))
+     True
+
+D) Partie 3 - Vérification de l'inférence par résolution (`-r`) sur Cluedo et les énigmes :
+   Commandes :
+     python clue.py -r
+     python puzzle.py -r
+
+   Sorties attendues :
+     Strictement identiques aux sorties obtenues avec l'option `-c` ci-dessus !
