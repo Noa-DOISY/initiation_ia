@@ -239,24 +239,90 @@ for nb_genes in [2, 1, 0]:
 
 #--------------------Create a Bayesian Network for family n°2 --------------------------------
 
+print("\n=== Famille n°2 ===")
 lstP = ['Charles', 'Diana', 'Michael', 'Carole', 'Harry', 'Meghan', 'William', 'Katherine', 'Philippa',
         'Archie', 'Liliet', 'George', 'Charlotte', 'Louis']
 
-# model2 = DiscreteBayesianNetwork()
-# model2.add_cpds()
-# model2.check_model()
+# Personnes sans parents connus dans l'arbre généalogique (Figure 4)
+ancetres_f2 = ['Charles', 'Diana', 'Michael', 'Carole', 'Meghan']
 
-# viz = model2.to_graphviz()
-# viz.draw('family2.png', prog='dot')
+# Relations de filiation : enfant -> (père, mère) d'après la Figure 4
+parents_f2 = {
+    'Harry': ('Charles', 'Diana'),
+    'William': ('Charles', 'Diana'),
+    'Katherine': ('Michael', 'Carole'),
+    'Philippa': ('Michael', 'Carole'),
+    'Archie': ('Harry', 'Meghan'),
+    'Liliet': ('Harry', 'Meghan'),
+    'George': ('William', 'Katherine'),
+    'Charlotte': ('William', 'Katherine'),
+    'Louis': ('William', 'Katherine'),
+}
+
+model2 = DiscreteBayesianNetwork()
+
+# Ajout des arcs d'hérédité génétique (G_pere -> G_enfant et G_mere -> G_enfant)
+for enfant, (pere, mere) in parents_f2.items():
+    model2.add_edge('G_' + pere, 'G_' + enfant)
+    model2.add_edge('G_' + mere, 'G_' + enfant)
+
+# Ajout des arcs entre gène et trait (G_personne -> T_personne) pour les 14 personnes
+for personne in lstP:
+    model2.add_edge('G_' + personne, 'T_' + personne)
+
+# Création de toutes les tables de probabilités (CPDs)
+cpds_f2 = []
+
+for ancetre in ancetres_f2:
+    cpds_f2.append(get_probs_gene_ancestor('G_' + ancetre))
+
+for enfant, (pere, mere) in parents_f2.items():
+    cpds_f2.append(get_probs_gene('G_' + enfant, 'G_' + pere, 'G_' + mere))
+
+for personne in lstP:
+    cpds_f2.append(get_probs_trait('T_' + personne, 'G_' + personne))
+
+model2.add_cpds(*cpds_f2)
+
+print("Vérification model2.check_model() :", model2.check_model())
+
+try:
+    viz2 = model2.to_graphviz()
+    viz2.draw('family2.png', prog='dot')
+    print("Graphe exporté dans 'family2.png'.")
+except Exception as err:
+    print(f"Export graphique 'family2.png' ignoré (Graphviz/pygraphviz indisponible : {err})")
+
 
 #--------------------Inference for family n°2 --------------------------------
 
 # Exact inference
-# infer = VariableElimination(model2)
+infer2 = VariableElimination(model2)
 dicT = {'T_Charles': 'oui', 'T_Diana': 'non', 'T_Michael': 'non', 'T_Carole': 'non',
         'T_Harry': 'non', 'T_Meghan': 'non', 'T_William': 'non', 'T_Katherine': 'non', 'T_Philippa': 'oui',
         'T_Archie': 'oui', 'T_Liliet': 'non', 'T_George': 'non', 'T_Charlotte': 'non', 'T_Louis': 'oui'}
 
-# Calculate predictions based on the evidence provided by the Trait variables
+# Question 1 : Prédiction de G pour George et pour Liliet sachant les traits observés dicT
+res_george_q1 = infer2.query(variables=['G_George'], evidence=dicT)
+res_liliet_q1 = infer2.query(variables=['G_Liliet'], evidence=dicT)
 
-# Calculate predictions based on the evidence provided by the Trait variables and knowing that Katherine has no gene
+print("\n[Famille 2 - Q1] Inférence exacte P(G_George | dicT) :")
+print(res_george_q1)
+
+print("\n[Famille 2 - Q1] Inférence exacte P(G_Liliet | dicT) :")
+print(res_liliet_q1)
+
+# Question 2 : Prédiction de G pour George et pour Liliet sachant dicT et G_Katherine = 0
+evidence_katherine_saine = {
+    **dicT,
+    'G_Katherine': 0
+}
+
+res_george_q2 = infer2.query(variables=['G_George'], evidence=evidence_katherine_saine)
+res_liliet_q2 = infer2.query(variables=['G_Liliet'], evidence=evidence_katherine_saine)
+
+print("\n[Famille 2 - Q2] Inférence exacte P(G_George | dicT, G_Katherine=0) :")
+print(res_george_q2)
+
+print("\n[Famille 2 - Q2] Inférence exacte P(G_Liliet | dicT, G_Katherine=0) :")
+print(res_liliet_q2)
