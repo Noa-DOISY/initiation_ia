@@ -1,0 +1,102 @@
+TP 1 - Recherche de solutions dans un labyrinthe
+================================================
+
+1 - Découverte du code fourni
+-----------------------------
+
+Question 1 : Examinez le code de solve() et de StackFrontier. La méthode de
+recherche codée correspond-elle à un parcours en profondeur ou en largeur ?
+
+Réponse :
+La méthode de recherche codée correspond à un parcours en profondeur (Depth-First
+Search, ou DFS).
+
+En effet, la classe StackFrontier gère la frontière comme une pile LIFO
+(Last In, First Out - dernier entré, premier sorti) :
+- la méthode add() ajoute chaque nouveau noeud à la fin de la liste
+  (self.frontier.append(node)) ;
+- la méthode remove() retire et renvoie le dernier élément de la liste
+  (self.frontier[-1]).
+
+Ainsi, dans solve(), l'algorithme explore toujours en priorité l'un des voisins
+du noeud le plus récemment découvert, en s'enfonçant jusqu'au bout d'un chemin
+avant de revenir en arrière (backtracking) lorsqu'il rencontre une impasse.
+
+
+3 - Recherche guidée par une heuristique
+----------------------------------------
+
+Question 1 : Exécutez les trois algorithmes de recherche de solution sur chacun
+des cinq labyrinthes fournis. Comparez les nombres de chemins explorés.
+
+Réponse :
+Tableau récapitulatif du nombre d'états explorés ("States Explored") et de la
+longueur du chemin trouvé (en nombre de déplacements de A vers B) :
+
++------------+--------------------------+--------------------------+--------------------------+
+| Labyrinthe | Profondeur (-d / DFS)    | Largeur (-b / BFS)       | Heuristique A* (-a)      |
++------------+--------------------------+--------------------------+--------------------------+
+| maze1.txt  |  11 états (chemin : 10)  |  11 états (chemin : 10)  |  11 états (chemin : 10)  |
+| maze2.txt  | 194 états (chemin : 30)  |  77 états (chemin : 30)  |  59 états (chemin : 30)  |
+| maze3.txt  |  17 états (chemin : 16)  |   6 états (chemin :  4)  |   5 états (chemin :  4)  |
+| maze4.txt  |  63 états (chemin : 54)  | 175 états (chemin : 54)  | 145 états (chemin : 54)  |
+| maze5.txt  | 295 états (chemin : 86)  | 170 états (chemin : 86)  | 153 états (chemin : 86)  |
++------------+--------------------------+--------------------------+--------------------------+
+
+Analyse par labyrinthe :
+- maze1.txt : Le labyrinthe est un unique couloir sans embranchement. Les trois
+  algorithmes parcourent exactement les 11 mêmes états.
+- maze2.txt : DFS s'engage dans de longues impasses avant d'atteindre B (194
+  états). BFS explore par niveaux et réduit fortement ce nombre (77 états). A*
+  est le plus efficace (59 états) car la distance de Manhattan oriente la
+  recherche vers la cible B.
+- maze3.txt : Deux chemins mènent à B. Comme neighbors() ajoute le voisin
+  "right" en dernier, la pile LIFO de DFS l'explore en premier et emprunte le
+  long détour par la droite (17 états explorés, chemin de 16 pas). À l'inverse,
+  BFS (6 états) et surtout A* (5 états) trouvent très vite le chemin court à
+  gauche (4 pas).
+- maze4.txt : DFS n'explore que 63 états contre 175 pour BFS et 145 pour A*. Ce
+  résultat s'explique par la topologie du labyrinthe et l'ordre de parcours des
+  voisins : DFS a la chance de s'engager directement dans la bonne branche sans
+  visiter les autres couloirs. Entre les deux algorithmes garantissant le plus
+  court chemin, A* (145 états) reste nettement plus économe que BFS (175 états).
+- maze5.txt : Sur ce grand labyrinthe très ramifié, DFS explore presque toute la
+  grille (295 états), BFS en explore 170, et A* réalise à nouveau la meilleure
+  exploration guidée avec seulement 153 états.
+
+Bilan de la comparaison :
+A* explore systématiquement moins (ou autant) d'états que le parcours en largeur
+BFS sur les cinq labyrinthes (11 <= 11, 59 < 77, 5 < 6, 145 < 175, 153 < 170),
+car l'heuristique de Manhattan évite d'explorer des branches qui s'éloignent de
+l'arrivée. Le parcours en profondeur DFS explore en général beaucoup plus
+d'états dans les impasses, sauf coup de chance lié à la géométrie du labyrinthe
+(comme dans maze4.txt).
+
+
+Question 2 : Les solutions trouvées sont-elles optimales ?
+
+Réponse :
+Il faut distinguer le nombre d'états explorés pendant la recherche et
+l'optimalité de la solution finale (c'est-à-dire un chemin comportant le nombre
+minimal de déplacements entre A et B) :
+
+- Parcours en profondeur (-d, DFS) : NON, les solutions trouvées ne sont pas
+  garanties optimales. DFS retourne le premier chemin qu'il découvre jusqu'à B,
+  même s'il fait un grand détour. C'est visible sur maze3.txt : DFS trouve un
+  chemin de 16 déplacements (en contournant tout le labyrinthe par la droite),
+  alors que le chemin optimal ne fait que 4 déplacements.
+
+- Parcours en largeur (-b, BFS) : OUI, la solution trouvée est toujours
+  optimale. Chaque déplacement ayant un coût uniforme de 1, la file FIFO explore
+  tous les états situés à distance k du départ avant ceux à distance k + 1. Le
+  premier chemin qui atteint B est donc nécessairement de longueur minimale
+  (10, 30, 4, 54 et 86 déplacements sur maze1 à maze5).
+
+- Recherche A* (-a) : OUI, la solution trouvée est toujours optimale.
+  L'heuristique de Manhattan h(N) = |x_B - x_N| + |y_B - y_N| est admissible
+  (elle ne surestime jamais le nombre réel de pas restants puisqu'on ne peut se
+  déplacer que horizontalement ou verticalement, sans traverser les murs) et
+  cohérente (la variation d'heuristique entre deux cases voisines vaut au plus
+  1, soit le coût réel d'un pas). A* garantit donc lui aussi un chemin de coût
+  minimal (10, 30, 4, 54 et 86 déplacements), tout en explorant moins d'états
+  que BFS.
