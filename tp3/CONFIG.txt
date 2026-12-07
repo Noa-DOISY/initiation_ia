@@ -1,0 +1,4 @@
+conda activate init-IA
+mamba install python=3.13
+mamba install -c conda-forge pgmpy
+mamba install -c conda-forge pygraphviz
