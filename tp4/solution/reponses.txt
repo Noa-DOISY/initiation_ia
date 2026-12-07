@@ -1,0 +1,93 @@
+TP 4 - Apprentissage par renforcement (Q-learning)
+Réponses aux questions de la Partie 3 (Test du Q-learning)
+==========================================================
+
+Question 1 : Test du Q-learning sur Frozen Lake (4x4 et 8x8) et Taxi
+--------------------------------------------------------------------
+
+Dans trainAI.py, le taux d'apprentissage est fixé à alpha = 0.01, le facteur
+d'escompte à gamma = 0.95, et le taux d'exploration epsilon décroît linéairement
+de 1.0 jusqu'à final_epsilon = 0.1 sur la première moitié des épisodes
+(ou à partir de 0.25 lors d'une reprise incrémentale depuis un fichier .dump).
+Les courbes générées à la fin de l'entraînement (moyenne glissante sur une
+fenêtre de 8 épisodes) permettent de suivre la récompense cumulée ("Episode rewards")
+et la durée des épisodes ("Episode lengths").
+
+1) frozen_lake (grille 4x4, 16 états, 4 actions, non glissant) :
+   - Nombre d'épisodes retenu : 2 000 épisodes
+     (commande : python trainAI.py -n 2000 frozen_lake).
+   - Analyse des courbes : l'espace d'états est très réduit (16 cases). Au début
+     (forte exploration, epsilon proche de 1), la récompense moyenne oscille près de 0
+     et les épisodes sont variables (chutes fréquentes dans les trous). Dès que
+     l'agent découvre la sortie (+1) et que epsilon diminue vers 0.1 (autour de
+     1 000 épisodes), les Q-valeurs se propagent le long du plus court chemin de 6
+     déplacements avec alpha = 0.01. En fin d'apprentissage, la récompense moyenne
+     se stabilise autour de 0.85 - 0.95 (les rares échecs restants étant uniquement
+     dus aux 10 % d'exploration résiduelle final_epsilon = 0.1) et la longueur moyenne
+     converge vers ~6-7 pas. En exécution déterministe (play.py -i frozen_lake),
+     l'agent atteint systématiquement le cadeau en 6 coups.
+
+2) frozen_lake8 (grille 8x8, 64 états, 4 actions, non glissant) :
+   - Nombre d'épisodes retenu : 15 000 épisodes
+     (commande : python trainAI.py -n 15000 frozen_lake8).
+   - Analyse des courbes : la grille 8x8 comporte 64 états et la récompense est très
+     clairsemée (+1 uniquement sur la case finale en bas à droite, 0 partout ailleurs).
+     Il faut un chemin d'au moins 14 déplacements sans tomber dans un trou pour toucher
+     une première récompense par exploration aléatoire. Avec alpha = 0.01, il faut
+     plusieurs milliers d'épisodes pour propager la valeur depuis l'arrivée jusqu'à la
+     case de départ. Autour de 10 000 à 15 000 épisodes, la courbe des récompenses
+     monte nettement puis se stabilise près de 0.8 - 0.9, tandis que la durée moyenne
+     des épisodes diminue pour se stabiliser autour de 14-16 pas.
+
+3) taxi (500 états discrets, 6 actions) :
+   - Nombre d'épisodes retenu : 20 000 épisodes
+     (commande : python trainAI.py -n 20000 taxi).
+   - Analyse des courbes : l'environnement Taxi possède 500 états (25 positions du taxi
+     x 5 emplacements du passager x 4 destinations) et pénalise chaque déplacement (-1
+     par pas, -10 pour un ramassage ou une dépose illégale, +20 lorsque le passager est
+     déposé à bon port). Contrairement à Frozen Lake, chaque état initial est tiré parmi
+     de nombreuses configurations départ/passager/destination. Au début, la récompense
+     cumulée est fortement négative (souvent inférieure à -200, épisodes tronqués à
+     200 pas). Comme alpha = 0.01 est petit et qu'il faut visiter suffisamment souvent
+     chacune des combinaisons d'états, la progression s'étale sur environ 15 000 à
+     20 000 épisodes : la durée moyenne chute de 200 pas vers ~13-15 pas et la
+     récompense moyenne devient positive (~+7 à +8 en tenant compte de final_epsilon = 0.1).
+     En mode déterministe (play.py -i taxi), le taxi récupère et dépose directement le
+     passager quelle que soit la configuration initiale.
+
+
+Question 2 : Discrétisation et test du Q-learning sur Cart Pole
+---------------------------------------------------------------
+
+Pourquoi discrétiser :
+Dans Cart Pole, une observation est un vecteur continu de 4 réels (position du chariot,
+vitesse du chariot, angle du poteau, vitesse angulaire du poteau). Un tableau ou
+dictionnaire Q(s, a) ne peut pas indexer efficacement une infinité de valeurs réelles
+continues (un même état exact à virgule flottante ne serait quasiment jamais revisité,
+et un numpy.ndarray n'est d'ailleurs pas hachable comme clé de dictionnaire Python).
+La fonction Game.discretizeState(state) découpe chaque variable continue en 25
+intervalles réguliers (bins) et renvoie un quadruplet d'indices entiers, ramenant
+ainsi le problème à un espace d'états discret compatible avec le Q-learning tabulaire.
+
+Modifications apportées :
+- Dans trainAI.py (fonction learn) : appel à Game.discretizeState(state) juste après
+  env.reset() et à Game.discretizeState(next_state) juste après env.step(action)
+  lorsque args.game == Game.cart.
+- Dans play.py (fonction launch) : appel à Game.discretizeState(state) après
+  env.reset() et après env.step(action) lorsque args.game == Game.cart.
+
+Nombre d'épisodes retenu et analyse pour cart_pole :
+- Nombre d'épisodes retenu : 50 000 épisodes (voire 50 000 à 100 000 épisodes via
+  l'apprentissage incrémental, commande : python trainAI.py -n 50000 cart_pole).
+- Analyse des courbes : dans Cart Pole, la récompense vaut +1 à chaque pas de temps tant
+  que le poteau reste en équilibre (jusqu'au plafond de 500 pas de CartPole-v1) ; les
+  courbes "Episode rewards" et "Episode lengths" sont donc identiques. L'espace discrétisé
+  en 25^4 = 390 625 cases potentielles (dont quelques milliers sont réellement visitées
+  autour de la position d'équilibre) combiné à un petit taux d'apprentissage (alpha = 0.01)
+  demande beaucoup plus d'épisodes que les jeux précédents. Pendant les premiers milliers
+  d'épisodes, le poteau tombe rapidement (score moyen ~20 pas). Progressivement, entre
+  20 000 et 50 000 épisodes, la durée moyenne augmente nettement (dépassant 150-250 pas
+  malgré les 10 % d'actions aléatoires imposées par final_epsilon = 0.1 pendant
+  l'entraînement). Lors du test sans exploration aléatoire (play.py -i cart_pole),
+  l'agent maintient le poteau en équilibre sur de longues séquences allant jusqu'à la
+  limite maximale de 500 pas.

@@ -1,0 +1,95 @@
+TP 4 - Apprentissage par renforcement (Q-learning)
+==================================================
+
+1. Organisation du dossier tp4/
+-------------------------------
+  tp4/
+  ├── tp4.pdf          : Sujet officiel du TP 4.
+  ├── TP4.zip          : Archive originale fournie pour le TP.
+  ├── CONFIG.txt       : Commandes Conda/Mamba pour installer les dépendances.
+  ├── INSTRUCTIONS.txt : Ce guide d'utilisation et de vérification.
+  ├── base/            : Code initial non modifié extrait de TP4.zip
+  │   ├── agent.py
+  │   ├── play.py
+  │   └── trainAI.py
+  └── solution/        : Travail complet du TP (code final + réponses)
+      ├── agent.py     : Classe GameAgent (algorithme Q-learning) et énumération Game
+      │                  (création des environnements Gymnasium et discrétisation CartPole).
+      ├── trainAI.py   : Script d'entraînement incrémental par Q-learning, sauvegarde du modèle
+      │                  dans `agent-<jeu>.dump` et tracé des courbes dans `agent-<jeu>.png`.
+      ├── play.py      : Script d'exécution visuelle d'un jeu en mode aléatoire (`-r`)
+      │                  ou avec l'agent appris (`-i`).
+      └── reponses.txt : Réponses aux questions d'analyse (Partie 3 - épisodes retenus).
+
+
+2. Prérequis et installation (via CONFIG.txt)
+---------------------------------------------
+Activez l'environnement Conda du cours puis installez Gymnasium et Matplotlib comme
+indiqué dans `CONFIG.txt` :
+
+    conda activate init-IA
+    mamba install -c conda-forge gymnasium gymnasium-box2d matplotlib
+
+(Assurez-vous également que `numpy` et `tqdm` sont présents dans l'environnement `init-IA` ;
+si besoin : `pip install gymnasium numpy matplotlib tqdm pygame`.)
+
+Note de compatibilité : selon la version de Gymnasium installée, l'environnement Taxi
+s'appelle `Taxi-v4` ou `Taxi-v3`. `agent.py` gère automatiquement les deux versions.
+
+
+3. Entraîner les agents avec trainAI.py
+---------------------------------------
+Placez-vous dans le dossier `tp4/solution` contenant les scripts Python complétés :
+
+    cd tp4/solution
+    python trainAI.py -n <episodes> <jeu>
+
+Les valeurs possibles pour `<jeu>` sont :
+  - `frozen_lake`  (Frozen Lake 4x4)
+  - `frozen_lake8` (Frozen Lake 8x8)
+  - `taxi`         (Taxi)
+  - `cart_pole`    (Cart Pole avec discrétisation des états continus)
+
+Exemples avec les nombres d'épisodes recommandés :
+
+    python trainAI.py -n 2000 frozen_lake
+    python trainAI.py -n 15000 frozen_lake8
+    python trainAI.py -n 20000 taxi
+    python trainAI.py -n 50000 cart_pole
+
+Apprentissage incrémental :
+- À la fin de l'exécution, le modèle appris est sauvegardé dans `agent-<jeu>.dump`.
+- Si vous relancez `trainAI.py` pour le même jeu alors que `agent-<jeu>.dump` existe déjà,
+  l'entraînement reprend et affine les Q-valeurs existantes.
+- Pour repartir de zéro sur un jeu, supprimez simplement le fichier `agent-<jeu>.dump`
+  correspondant avant de relancer `trainAI.py`.
+
+
+4. Vérifier les courbes d'apprentissage (.png)
+----------------------------------------------
+À la fin de chaque entraînement, `trainAI.py` affiche et enregistre automatiquement un
+graphique `agent-<jeu>.png` (par exemple `agent-frozen_lake.png`, `agent-taxi.png`, etc.)
+comportant deux sous-figures lissées sur une fenêtre glissante de 8 épisodes :
+- "Episode rewards" : évolution de la récompense cumulée par épisode (doit croître puis
+  se stabiliser).
+- "Episode lengths" : évolution de la durée des épisodes (diminue vers le chemin optimal
+  pour Frozen Lake et Taxi ; augmente vers 500 pas pour Cart Pole où l'objectif est de
+  maintenir le poteau en équilibre le plus longtemps possible).
+
+
+5. Tester les agents avec play.py
+---------------------------------
+Vous pouvez comparer visuellement un agent aléatoire (`-r`) et l'agent entraîné par
+Q-learning (`-i`, nécessite d'avoir généré `agent-<jeu>.dump` au préalable) :
+
+- Mode aléatoire (sans apprentissage) :
+    python play.py -r frozen_lake
+    python play.py -r frozen_lake8
+    python play.py -r taxi
+    python play.py -r cart_pole
+
+- Mode IA (politique déterministe apprise par Q-learning) :
+    python play.py -i frozen_lake
+    python play.py -i frozen_lake8
+    python play.py -i taxi
+    python play.py -i cart_pole
