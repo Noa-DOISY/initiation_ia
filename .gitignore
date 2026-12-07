@@ -1,0 +1,24 @@
+# Bytecode et caches Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+
+# Fichiers générés à l'exécution des TP (images, modèles entraînés)
+*.dump
+tp1/solution/maze.png
+tp3/solution/rv.png
+tp3/solution/family1.png
+tp3/solution/family2.png
+tp4/solution/agent-*.png
+tp5/solution/plots/
+
+# Fichiers système et éditeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
