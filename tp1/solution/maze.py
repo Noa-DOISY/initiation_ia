@@ -1,4 +1,5 @@
-import sys
+import argparse
+
 
 class Node():
     def __init__(self, state, parent, action):
@@ -8,6 +9,8 @@ class Node():
 
 
 class StackFrontier():
+    """Frontière gérée comme une pile (LIFO) pour le parcours en profondeur."""
+
     def __init__(self):
         self.frontier = []
 
@@ -26,6 +29,19 @@ class StackFrontier():
         else:
             node = self.frontier[-1]
             self.frontier = self.frontier[:-1]
+            return node
+
+
+class QueueFrontier(StackFrontier):
+    """Frontière gérée comme une file (FIFO) pour le parcours en largeur."""
+
+    def remove(self):
+        if self.empty():
+            raise Exception("empty frontier")
+        else:
+            # On retire le premier noeud ajouté (le plus ancien) au lieu du dernier
+            node = self.frontier[0]
+            self.frontier = self.frontier[1:]
             return node
 
 
@@ -106,7 +122,7 @@ class Maze():
         return result
 
 
-    def solve(self):
+    def solve(self, type_frontier=StackFrontier):
         """Finds a solution to maze, if one exists."""
 
         # Keep track of number of states explored
@@ -114,7 +130,7 @@ class Maze():
 
         # Initialize frontier to just the starting position
         start = Node(state=self.start, parent=None, action=None)
-        frontier = StackFrontier()
+        frontier = type_frontier()
         frontier.add(start)
 
         # Initialize an empty explored set
@@ -205,15 +221,36 @@ class Maze():
         img.save(filename)
 
 
-if len(sys.argv) != 2:
-    sys.exit("Usage: python maze.py maze.txt")
+if __name__ == "__main__":
+    # Configuration des options de la ligne de commande
+    parser = argparse.ArgumentParser(description="Search a solution in a maze.")
+    parser.add_argument(
+        "fichier",
+        metavar="maze.txt",
+        help="text file with a description of a maze"
+    )
 
-m = Maze(sys.argv[1])
-print("Maze:")
-m.print()
-print("Solving...")
-m.solve()
-print("States Explored:", m.num_explored)
-print("Solution:")
-m.print()
-m.output_image("maze.png", show_explored=True)
+    # Options mutuellement exclusives pour le choix de l'algorithme
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("-d", "--depth-first", action="store_true", help="depth first search")
+    group.add_argument("-b", "--breadth-first", action="store_true", help="breadth first search")
+    group.add_argument("-a", "--a-star", action="store_true", help="A* search")
+
+    args = parser.parse_args()
+
+    # Choix de la frontière (par défaut : parcours en profondeur)
+    type_frontiere = StackFrontier
+    if args.breadth_first:
+        type_frontiere = QueueFrontier
+    elif args.a_star:
+        raise NotImplementedError("A* sera implémenté à l'étape 3")
+
+    m = Maze(args.fichier)
+    print("Maze:")
+    m.print()
+    print("Solving...")
+    m.solve(type_frontiere)
+    print("States Explored:", m.num_explored)
+    print("Solution:")
+    m.print()
+    m.output_image("maze.png", show_explored=True)
