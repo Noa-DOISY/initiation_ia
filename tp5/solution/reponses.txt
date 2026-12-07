@@ -1,0 +1,276 @@
+========================================================================
+TP 5 - Clustering de documents textuels — Réponses aux questions
+========================================================================
+
+------------------------------------------------------------------------
+Partie 1 — Chargement des données
+------------------------------------------------------------------------
+
+Question 1 : Une fois les données correctement chargées, décrivez
+brièvement les colonnes du fichier (nom, typage, nature...).
+
+Réponse :
+Le fichier `./data/Test.csv` utilise la virgule (`,`) comme séparateur et
+contient 5 000 commentaires clients Amazon répartis sur 3 colonnes :
+- `label` : entier (`int64`). Il s'agit d'une étiquette catégorielle
+  binaire annotée manuellement indiquant la polarité de l'avis (`0` pour
+  un commentaire négatif, `1` pour un commentaire positif). En clustering
+  non supervisé, cette colonne n'est jamais fournie à l'algorithme
+  d'apprentissage : elle sert uniquement de vérité terrain pour évaluer
+  a posteriori la qualité des regroupements (score de pureté).
+- `title` : chaîne de caractères (`object` / `str`). Texte libre court en
+  anglais correspondant au titre synthétique donné par l'utilisateur à
+  son commentaire. Cette colonne est supprimée pour la suite du TP.
+- `text`  : chaîne de caractères (`object` / `str`). Texte libre en
+  anglais contenant le corps complet du commentaire client, à partir
+  duquel sont calculées les représentations vectorielles.
+
+
+------------------------------------------------------------------------
+Partie 2 — Distribution des données et sous-échantillonnage
+------------------------------------------------------------------------
+
+Commentaire sur la distribution :
+- Avant sous-échantillonnage (`value_counts` sur les 5 000 lignes) :
+    * `label = 1` (avis positifs) : 2 565 commentaires (51,3 %)
+    * `label = 0` (avis négatifs) : 2 435 commentaires (48,7 %)
+  Le jeu de données d'origine est donc déjà relativement équilibré, avec
+  une légère majorité d'avis positifs.
+- Après sous-échantillonnage (`n = 700` par classe, `random_state = 42`) :
+    * `label = 0` : 700 commentaires (50,0 %)
+    * `label = 1` : 700 commentaires (50,0 %)
+  Ce sous-ensemble parfaitement équilibré de 1 400 commentaires réduit
+  le temps de calcul et garantit qu'un regroupement trivial ou aléatoire
+  obtient un score de pureté plancher de 0,50.
+
+
+------------------------------------------------------------------------
+Partie 3 — Représentations vectorielles en « sac de mots » (Bag-of-Words)
+------------------------------------------------------------------------
+
+Question 1 : Quelles sont les similarités calculées ? Vous paraissent-
+elles logiques au niveau sémantique ?
+
+Réponse :
+Pour la phrase de référence :
+  "She had welcomed my unexpected return as a blessing from heaven."
+
+les similarités cosinus obtenues avec `CountVectorizer` (`BOW`) sont :
+1. "She had welcomed my return."                                     -> 0,7071
+2. "She had perceived my unanticipated return as a divine intervention." -> 0,5270
+3. "She was very happy to see me come back."                         -> 0,1054
+4. "She hates my cat, which is unexpected."                          -> 0,3586
+5. "She drinks beers, which is a bad habit."                         -> 0,1195
+
+Analyse sémantique :
+Ces similarités ne sont PAS logiques au niveau sémantique. L'approche en
+sac de mots compare uniquement la co-occurrence exacte des mots de surface
+(unigrammes), sans aucune notion de synonymie, de syntaxe ni de polarité :
+- La phrase 3 ("She was very happy to see me come back.") a un sens très
+  proche de la phrase de départ, mais emploie d'autres mots ("happy",
+  "come back" au lieu de "welcomed", "return"). Comme seul le pronom
+  "she" est commun (le mot d'une lettre "a" étant ignoré par défaut par
+  `CountVectorizer`), sa similarité tombe à 0,1054 (la plus basse !).
+- Inversement, la phrase 4 ("She hates my cat, which is unexpected.") a
+  un sens négatif totalement différent mais partage trois mots exacts
+  ("she", "my", "unexpected"), ce qui lui confère un score plus de trois
+  fois supérieur (0,3586). Même la phrase 5 ("She drinks beers, which is
+  a bad habit.", 0,1195) dépasse la paraphrase 3 car elle partage "she"
+  avec un vecteur plus court (norme plus faible).
+- De même, la phrase 2 remplace presque tous les mots porteurs de sens
+  par des synonymes ("perceived", "unanticipated", "divine intervention")
+  et n'atteint 0,5270 que grâce aux mots grammaticaux partagés ("she",
+  "had", "my", "return", "as").
+
+
+------------------------------------------------------------------------
+Partie 4 — Clustering k-Means et évaluation avec la pureté
+------------------------------------------------------------------------
+
+Question 1 : Comment évolue le score de pureté en fonction du nombre
+d'itérations ? Le score obtenu lors de la convergence vous paraît-il
+satisfaisant ?
+
+Réponse :
+Scores de pureté mesurés en sac de mots sur toutes les dimensions :
+- Pour N = 2 clusters (`BOW_N=2`) :
+  Itér. 1 : 0,5007 | Itér. 2 : 0,5007 | Itér. 4 : 0,5029 |
+  Itér. 6 : 0,5029 | Itér. 8 : 0,5021 | Itér. 10 : 0,5000
+- Pour N = 4 clusters (`BOW_N=4`) :
+  Itér. 1 : 0,5157 | Itér. 2 : 0,5257 | Itér. 4 : 0,5279 |
+  Itér. 6 : 0,5271 | Itér. 8 : 0,5264 | Itér. 10 : 0,5236
+
+Le score de pureté évolue très peu avec le nombre d'itérations : il
+augmente à peine jusqu'à l'itération 4 avant de stagner (voire de
+redescendre très légèrement, car k-Means minimise l'inertie euclidienne
+et non la pureté supervisée) autour de 0,5000 pour k = 2 et 0,5236 pour
+k = 4.
+
+Ce résultat à convergence n'est PAS du tout satisfaisant : sur un jeu de
+données équilibré à 50 % / 50 %, une pureté de 0,50 correspond à la
+performance d'un tirage aléatoire (les clusters contiennent autant d'avis
+positifs que négatifs). En représentation BOW brute, la distance
+euclidienne est dominée par la longueur des commentaires et la fréquence
+des mots-outils anglais ("the", "and", "it", "to") plutôt que par les
+mots porteurs d'opinion.
+
+
+------------------------------------------------------------------------
+Partie 5 — Visualisation 2D des clusters (ACP / PCA)
+------------------------------------------------------------------------
+
+Remarque préliminaire (Section 5.2 — PCA avant vs après k-Means) :
+Appliquer la PCA AVANT le clustering (k-Means appris directement sur
+`text_data_2D`) simplifie effectivement la visualisation du découpage de
+l'espace : les frontières de décision dans le plan 2D sont alors des
+droites de Voronoï nettes, et chaque point appartient strictement à la
+zone colorée qui l'entoure. À l'inverse, lorsque la PCA n'est appliquée
+qu'APRÈS un k-Means appris en haute dimension, la projection en 2D fait
+apparaître des chevauchements de couleurs près de la frontière, car
+l'affectation dépend aussi des milliers d'autres dimensions projetées.
+
+Question 1 : Quels sont les scores de pureté mesurés ? Y a-t-il en
+particulier une différence quand on augmente le nombre de clusters de
+2 à 4 ?
+
+Réponse :
+Scores de pureté mesurés pour le prétraitement BOW :
+- `BOW_N=2` (toutes dimensions) :
+  0,5007 (it.1) -> 0,5007 (it.2) -> 0,5029 (it.4) -> 0,5029 (it.6) -> 0,5021 (it.8) -> 0,5000 (it.10)
+- `BOW2D_N=2` (k-Means sur PCA 2D) :
+  0,5314 (it.1) -> 0,5114 (it.2) -> 0,5007 (it.4) -> 0,5021 (it.6) -> 0,5021 (it.8) -> 0,5021 (it.10)
+- `BOW_N=4` (toutes dimensions) :
+  0,5157 (it.1) -> 0,5257 (it.2) -> 0,5279 (it.4) -> 0,5271 (it.6) -> 0,5264 (it.8) -> 0,5236 (it.10)
+- `BOW2D_N=4` (k-Means sur PCA 2D) :
+  0,5400 (it.1) -> 0,5371 (it.2) -> 0,5350 (it.4) -> 0,5371 (it.6) -> 0,5371 (it.8) -> 0,5307 (it.10)
+
+Différence entre N = 2 et N = 4 :
+Lorsque l'on passe de 2 à 4 clusters, le score de pureté augmente
+légèrement d'environ 2,4 à 2,9 points à l'itération 10 (de 0,5000 à
+0,5236 en toutes dimensions, et de 0,5021 à 0,5307 en 2D PCA). Cet écart
+reste très modeste et s'explique principalement par une propriété
+mécanique de la pureté : plus on subdivise les données en un grand
+nombre de clusters k, plus il est facile d'avoir localement une légère
+majorité d'une classe dans chaque sous-cluster (à l'extrême, si k égale
+le nombre d'exemples, la pureté vaut toujours 1,0). Les représentations
+BOW ne permettent toujours pas d'isoler la polarité.
+
+Question 2 : Comment les clusters évoluent-ils au fil des itérations ?
+Y a-t-il convergence ?
+
+Réponse :
+Sur les nuages de points `./plots/BOW/`, les avis positifs (`o`) et
+négatifs (`+`) sont totalement entremêlés au sein d'un même amas compact
+à gauche qui s'étale vers la droite (les points les plus à droite
+correspondant aux commentaires longs comptant beaucoup d'occurrences).
+Au fil des itérations 1 à 6, les centroïdes (croix blanches) se
+déplacent horizontalement pour équilibrer la variance intra-cluster, ce
+qui découpe le nuage en tranches verticales (commentaires courts vs
+commentaires longs) sans séparer les `+` des `o`.
+On observe une convergence rapide en 2D pour `BOW2D_N=2` dès l'itération
+6 (pureté constante à 0,5021 et figures identiques aux étapes 6, 8 et
+10), et une quasi-stabilisation des centroïdes entre les itérations 6 et
+10 pour les configurations à 4 clusters ou en haute dimension.
+
+
+------------------------------------------------------------------------
+Partie 6 — Comparaison avec une représentation vectorielle neuronale
+------------------------------------------------------------------------
+
+Question 1 : Donnez les scores de similarité retournés sur les exemples
+de `test_preprocess()` avec la nouvelle méthode de prétraitement
+"transformer". Trouvez-vous les résultats plus logiques que pour le
+prétraitement en sac de mots ?
+
+Réponse :
+Avec `SentenceTransformer("thenlper/gte-small")`, les similarités cosinus
+avec "She had welcomed my unexpected return as a blessing from heaven."
+sont :
+1. "She had welcomed my return."                                     -> 0,9531
+2. "She had perceived my unanticipated return as a divine intervention." -> 0,9248
+3. "She was very happy to see me come back."                         -> 0,9307
+4. "She hates my cat, which is unexpected."                          -> 0,8130
+5. "She drinks beers, which is a bad habit."                         -> 0,7490
+
+Analyse :
+Oui, ces résultats sont beaucoup plus cohérents et logiques sur le plan
+sémantique :
+- Les trois premières phrases, qui expriment toutes l'accueil heureux
+  d'un retour, obtiennent des scores très proches et supérieurs à 0,92
+  (0,9531, 0,9248 et 0,9307). En particulier, la paraphrase "She was
+  very happy to see me come back." passe de 0,1054 (BOW) à 0,9307 grâce
+  à la capture du sens contextuel et des synonymes par le réseau de
+  neurones pré-entraîné.
+- Les deux phrases sémantiquement éloignées et négatives ("She hates my
+  cat..." à 0,8130 et "She drinks beers..." à 0,7490) sont désormais
+  clairement classées en dernières positions, bien en dessous des trois
+  paraphrases positives (bien que les valeurs absolues restent > 0,74 en
+  raison de l'anisotropie connue de l'espace vectoriel des encodeurs
+  Transformers denses).
+
+Question 2 : Comparer les scores de pureté.
+
+Réponse :
+Scores de pureté obtenus avec `thenlper/gte-small` :
+- `thenlper-gte-small_N=2` (toutes dimensions, 384D) :
+  0,6043 (it.1) -> 0,5821 (it.2) -> 0,5007 (it.4) -> 0,5129 (it.6) -> 0,5143 (it.8) -> 0,5150 (it.10)
+- `thenlper-gte-small2D_N=2` (k-Means sur PCA 2D) :
+  0,8707 (it.1) -> 0,9229 (it.2) -> 0,9343 (it.4) -> 0,9271 (it.6) -> 0,9271 (it.8) -> 0,9271 (it.10)
+- `thenlper-gte-small_N=4` (toutes dimensions, 384D) :
+  0,8736 (it.1) -> 0,9129 (it.2) -> 0,9321 (it.4) -> 0,9343 (it.6) -> 0,9329 (it.8) -> 0,9321 (it.10)
+- `thenlper-gte-small2D_N=4` (k-Means sur PCA 2D) :
+  0,9293 (it.1) -> 0,9286 (it.2) -> 0,9357 (it.4) -> 0,9357 (it.6) -> 0,9357 (it.8) -> 0,9357 (it.10)
+
+Comparaison détaillée :
+1. Supériorité nette des embeddings neuronaux sur le sac de mots :
+   Alors que toutes les configurations BOW plafonnent entre 0,50 et
+   0,54, le modèle neuronal `thenlper/gte-small` atteint **0,9271 à
+   0,9357** de pureté (plus de 93 % des commentaires correctement
+   isolés par polarité sans supervision !), soit un gain de plus de
+   40 points de pureté.
+2. Explication de l'écart entre `thenlper-gte-small_N=2` (0,5150) et
+   `thenlper-gte-small2D_N=2` (0,9271) / `thenlper-gte-small_N=4` (0,9321) :
+   Les visualisations 2D révèlent que l'espace neuronal structure les
+   commentaires selon deux axes principaux formant 4 sous-groupes :
+   - un axe horizontal (1re composante principale) opposant très
+     nettement les avis positifs (`o`, à gauche) et négatifs (`+`, à
+     droite) ;
+   - un axe vertical (2e composante principale) distinguant la nature ou
+     thématique des produits évalués (par ex. biens culturels livres/CD/
+     films vs appareils matériels/électroniques).
+   En 384 dimensions avec `N = 2` clusters, k-Means converge ici vers
+   une coupure horizontale haut/bas (thématique) au lieu de gauche/droite
+   (polarité), ce qui mélange avis positifs et négatifs dans chaque
+   cluster (pureté 0,5150).
+   En revanche :
+   - réduire d'abord en 2D par PCA (`thenlper-gte-small2D_N=2`) élimine
+     les dimensions secondaires bruitées et permet à k-Means de couper
+     verticalement selon la polarité dès `N = 2` (**0,9271**) ;
+   - augmenter le nombre de clusters à `N = 4` (`thenlper-gte-small_N=4`
+     à **0,9321** et `thenlper-gte-small2D_N=4` à **0,9357**) permet à
+     k-Means d'isoler chacun des 4 quadrants (2 polarités × 2 grandes
+     catégories de produits), produisant 4 clusters très purs en
+     sentiment.
+
+Question 3 : Comment les clusters évoluent-ils au fil des itérations ?
+Y a-t-il convergence ?
+
+Réponse :
+- Évolution visuelle : À l'itération 1, les centroïdes issus du tirage
+  aléatoire engendrent une frontière inclinée encore sous-optimale (par
+  ex. sur `thenlper-gte-small2D_N=2`, la droite oblique rattache une
+  partie des avis négatifs `+` du quadrant inférieur droit au cluster
+  positif `o`, donnant une pureté de 0,8707). Dès les itérations 2 et 4,
+  les croix blanches (centroïdes) se recentrent rapidement au cœur des
+  lobes gauche (`o`) et droit (`+`) — ou au centre des 4 quadrants pour
+  `N = 4` — redressant la frontière entre avis positifs et négatifs.
+- Convergence : Oui, l'algorithme converge rapidement :
+  * Pour `thenlper-gte-small2D_N=4`, la convergence exacte est atteinte
+    dès l'itération 4 (pureté constante à 0,9357 et partition inchangée
+    aux itérations 4, 6, 8 et 10).
+  * Pour `thenlper-gte-small2D_N=2`, la convergence exacte est atteinte
+    à l'itération 6 (pureté stable à 0,9271 aux itérations 6, 8 et 10).
+  * En 384 dimensions (`thenlper-gte-small_N=2` et `N=4`), les positions
+    des centroïdes et les scores de pureté se stabilisent presque
+    totalement dès l'itération 6–8 (variations inférieures à 0,002 entre
+    les itérations 6 et 10).
