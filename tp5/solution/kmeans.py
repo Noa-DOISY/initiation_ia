@@ -67,8 +67,10 @@ def preprocess(text_data, option):
         vectoriseur.fit(text_data)
         data = vectoriseur.transform(text_data).toarray()
     else:
-        # TODO: use SentenceTransformer to have embedding vectors
-        data = None
+        # Encodage neuronal avec SentenceTransformer ("transformer" ou nom direct du modèle)
+        nom_modele = "thenlper/gte-small" if option == "transformer" else option
+        modele = SentenceTransformer(nom_modele)
+        data = modele.encode(text_data)
 
     return data
 
@@ -269,8 +271,7 @@ ref_labels = sample_df["label"].tolist()
 # Stockage des scores de pureté et des numéros d'itération pour chaque configuration
 purity_config_lst = []
 
-for PREPROCESS_NAME in ["BOW"]:
-# for PREPROCESS_NAME in ["BOW", "thenlper/gte-small"]:
+for PREPROCESS_NAME in ["BOW", "thenlper/gte-small"]:
     print("#" * 25)
     print(f">>> Prétraitement: {PREPROCESS_NAME} <<<")
     print("#" * 25)
