@@ -1,0 +1,235 @@
+================================================================================
+TP 3 - Gestion de l'incertitude avec les réseaux bayésiens
+Réponses aux questions et analyse des résultats
+================================================================================
+
+
+--------------------------------------------------------------------------------
+PARTIE 2 : Définition des distributions de probabilité
+--------------------------------------------------------------------------------
+
+2.1 Tableaux de probabilité a priori et conditionnelle
+------------------------------------------------------
+- `get_probs_gene_ancestor(varName)` définit la loi a priori P(G) pour une
+  personne dont les parents ne figurent pas dans le réseau (Figure 1a) :
+    * P(G = 2) = 0,01
+    * P(G = 1) = 0,03
+    * P(G = 0) = 0,96
+
+- `get_probs_trait(varName, evidenceName)` définit la loi conditionnelle P(T | G)
+  d'apparition de la déficience auditive selon le nombre de copies mutées du
+  gène GJB2 (Figure 1b) :
+    * Si G = 2 : P(T = 'oui' | G=2) = 0,65  et  P(T = 'non' | G=2) = 0,35
+    * Si G = 1 : P(T = 'oui' | G=1) = 0,56  et  P(T = 'non' | G=1) = 0,44
+    * Si G = 0 : P(T = 'oui' | G=0) = 0,01  et  P(T = 'non' | G=0) = 0,99
+
+
+2.2 Héritage et mutation du gène (`prob_mutation = 0.01`)
+---------------------------------------------------------
+1) Fonction `get_probs_heredity1(geneParent)` :
+   Probabilité qu'un parent transmette 1 version mutée du gène sur le chromosome
+   hérité par l'enfant, sachant le nombre de versions mutées `geneParent` :
+   - Si `geneParent == 2` : le parent transmet forcément un chromosome porteur du
+     gène muté ; celui-ci reste muté s'il ne subit pas de mutation inverse, soit
+     `1 - prob_mutation = 0,99`.
+   - Si `geneParent == 1` : le parent transmet avec probabilité 0,5 sa copie
+     mutée (qui reste mutée avec probabilité `1 - prob_mutation`) et avec
+     probabilité 0,5 sa copie saine (qui mute en version défectueuse avec
+     probabilité `prob_mutation`). Par la formule des probabilités totales :
+       0,5 * (1 - prob_mutation) + 0,5 * prob_mutation = 0,5 * 0,99 + 0,5 * 0,01 = 0,50.
+     Les mutations dans les deux sens se compensent exactement par symétrie.
+   - Si `geneParent == 0` : le parent transmet forcément une copie saine, qui ne
+     devient mutée que si elle subit une mutation spontanée, soit
+     `prob_mutation = 0,01`.
+
+2) Fonction `get_probs_gene(varNameChild, evidenceNameFather, evidenceNameMother)` :
+   En notant p_P = get_probs_heredity1(G_père) et p_M = get_probs_heredity1(G_mère)
+   les probabilités (indépendantes sachant G_père et G_mère) que chacun des deux
+   parents transmette un allèle muté :
+   - P(G_enfant = 2 | G_père, G_mère) = p_P * p_M
+   - P(G_enfant = 1 | G_père, G_mère) = p_P * (1 - p_M) + (1 - p_P) * p_M
+   - P(G_enfant = 0 | G_père, G_mère) = (1 - p_P) * (1 - p_M)
+
+
+--------------------------------------------------------------------------------
+PARTIE 3 : Cas d'étude — Famille n°1 (Leto, Jessica*, Paul, Alia*)
+--------------------------------------------------------------------------------
+
+Question 1 : Construction et validation du réseau bayésien
+----------------------------------------------------------
+Le réseau `model1` comporte 8 variables : `G_p` et `T_p` pour chacun des 4
+membres `Leto`, `Jessica`, `Paul`, `Alia`.
+- Arcs d'hérédité : `G_Leto -> G_Paul`, `G_Jessica -> G_Paul`,
+  `G_Leto -> G_Alia`, `G_Jessica -> G_Alia`.
+- Arcs gène -> trait : `G_p -> T_p` pour chaque personne `p`.
+La méthode `model1.check_model()` renvoie `True` (structure valide et sommes des
+colonnes de chaque CPD égales à 1) et le graphe est exporté dans `family1.png`.
+
+
+Question 2 : Prédiction de G_Paul sachant les observations T
+------------------------------------------------------------
+D'après la Figure 3, Jessica* et Alia* ont une déficience auditive (`'oui'`),
+tandis que Leto et Paul n'en ont pas (`'non'`). L'observation complète des
+variables de trait est donc :
+  `T = {'T_Leto': 'non', 'T_Jessica': 'oui', 'T_Paul': 'non', 'T_Alia': 'oui'}`
+(Il est indispensable d'inclure également `T_Leto='non'` et `T_Paul='non'`, car
+l'absence de symptôme constitue une observation qui favorise G=0 tout en
+laissant possible l'état de porteur asymptomatique.)
+
+Résultats par inférence exacte (`VariableElimination`) :
+  - P(G_Paul = 2 | T) = 0,0095  ( 0,95 %)
+  - P(G_Paul = 1 | T) = 0,4985  (49,85 %)
+  - P(G_Paul = 0 | T) = 0,4919  (49,19 %)
+
+Interprétation :
+Comme Jessica et Alia présentent toutes deux une déficience auditive, Jessica
+porte très probablement au moins une version mutée du gène. Même si Paul n'a
+pas de déficience auditive (`T_Paul = 'non'`), un porteur d'une copie mutée est
+asymptomatique dans 44 % des cas (`P(T='non' | G=1) = 0,44`), d'où une
+probabilité de près de 50 % que Paul soit porteur sain (`G_Paul = 1`) contre
+49,2 % qu'il n'ait aucune copie mutée (`G_Paul = 0`). La probabilité
+`G_Paul = 2` reste très faible (0,95 %) car Leto est asymptomatique et donc très
+probablement non porteur (`G_Leto = 0`).
+
+
+Question 3 : Prédiction de G_Paul sachant T, G_Jessica = 1 et G_Alia = 2
+------------------------------------------------------------------------
+En ajoutant l'information issue d'un test génétique `G_Jessica = 1` et
+`G_Alia = 2` :
+
+Résultats par inférence exacte (`VariableElimination`) :
+  - P(G_Paul = 2 | T, G_Jessica=1, G_Alia=2) = 0,1012  (10,12 %)
+  - P(G_Paul = 1 | T, G_Jessica=1, G_Alia=2) = 0,3646  (36,46 %)
+  - P(G_Paul = 0 | T, G_Jessica=1, G_Alia=2) = 0,5342  (53,42 %)
+
+Interprétation :
+Apprendre qu'Alia possède 2 copies mutées alors que sa mère Jessica n'en possède
+qu'une seule implique qu'Alia a nécessairement reçu une copie mutée du côté de
+son père Leto (soit parce que Leto est en réalité porteur asymptomatique malgré
+`T_Leto = 'non'`, soit via une mutation rare `0,01`). Par inférence ascendante
+(phénomène d'*explaining away* sur la V-structure `G_Leto -> G_Alia <- G_Jessica`),
+la probabilité que Leto soit porteur augmente fortement. Dès lors, Paul a une
+probabilité non négligeable de recevoir un allèle muté de chacun de ses deux
+parents : `P(G_Paul = 2)` est multipliée par plus de 10 (passant de 0,95 % à
+10,12 %). En parallèle, fixer `G_Jessica = 1` exclut le cas `G_Jessica = 2` (qui
+en Question 2 rendait quasi certaine la transmission maternelle d'un allèle
+muté), ce qui fait diminuer `P(G_Paul = 1)` de 49,85 % à 36,46 % et passer
+`P(G_Paul = 0)` à 53,42 %.
+
+
+Question 4 : Inférence approchée par échantillonnage et comparaison
+-------------------------------------------------------------------
+Avec `BayesianModelSampling(model1).rejection_sample(..., size=5000)` sur la
+même évidence qu'à la Question 3, un tirage de 5000 échantillons acceptés donne
+par exemple (les valeurs fluctuent légèrement d'une exécution à l'autre) :
+  - P_approx(G_Paul = 2) ≈ 0,1010  (exact : 0,1012, écart : 0,0002)
+  - P_approx(G_Paul = 1) ≈ 0,3598  (exact : 0,3646, écart : 0,0048)
+  - P_approx(G_Paul = 0) ≈ 0,5392  (exact : 0,5342, écart : 0,0050)
+
+Comparaison avec l'inférence exacte :
+1. Précision : Avec 5000 échantillons retenus, les fréquences empiriques
+   convergent très bien vers les probabilités exactes (écart de l'ordre de
+   0,005, cohérent avec l'erreur standard statistique ~ 1 / (2 * sqrt(5000))
+   ≈ 0,007).
+2. Temps de calcul (limite de l'échantillonnage à rejet) : L'observation
+   conjointe `(T, G_Jessica=1, G_Alia=2)` a une probabilité a priori très faible
+   (environ 1,6 * 10^-4, soit ~1,6 échantillon valide sur 10 000 tirages). Le
+   *rejection sampling* rejette donc plus de 99,98 % des échantillons générés
+   et met plusieurs minutes pour réunir 5000 échantillons, tandis que
+   l'inférence exacte par élimination de variables est immédiate (< 0,01 s) sur
+   ce petit réseau. L'échantillonnage (surtout pondéré comme *likelihood
+   weighting* ou par chaînes de Markov / Gibbs) devient utile lorsque le réseau
+   est trop vaste et dense pour que l'élimination de variables soit praticable.
+
+
+--------------------------------------------------------------------------------
+PARTIE 4 : Cas d'étude — Famille n°2 (Famille royale, 14 personnes)
+--------------------------------------------------------------------------------
+
+Modélisation du réseau `model2` (Figure 4) :
+- 5 ancêtres sans parents dans le graphe (`get_probs_gene_ancestor`) :
+  `Charles`, `Diana`, `Michael`, `Carole`, `Meghan`.
+- 9 enfants reliés à leurs parents (`get_probs_gene`) :
+  * `Harry`, `William` <- `(Charles, Diana)`
+  * `Katherine`, `Philippa` <- `(Michael, Carole)`
+  * `Archie`, `Liliet` <- `(Harry, Meghan)`
+  * `George`, `Charlotte`, `Louis` <- `(William, Katherine)`
+- 14 variables de trait `T_<personne>` conditionnées par `G_<personne>`.
+`model2.check_model()` renvoie `True` et le graphe est exporté dans
+`family2.png`.
+
+
+Question 1 : Prédiction de G pour George et pour Liliet sachant `dicT`
+----------------------------------------------------------------------
+Résultats par inférence exacte (`VariableElimination`) :
+
+Pour George :
+  - P(G_George = 2 | dicT) = 0,0170  ( 1,70 %)
+  - P(G_George = 1 | dicT) = 0,2849  (28,49 %)
+  - P(G_George = 0 | dicT) = 0,6981  (69,81 %)
+
+Pour Liliet :
+  - P(G_Liliet = 2 | dicT) = 0,0058  ( 0,58 %)
+  - P(G_Liliet = 1 | dicT) = 0,2768  (27,68 %)
+  - P(G_Liliet = 0 | dicT) = 0,7174  (71,74 %)
+
+Interprétation :
+George et Liliet sont tous deux asymptomatiques (`T = 'non'`), d'où une majorité
+de chances (~70–72 %) de ne porter aucune copie mutée (`G = 0`). Cependant,
+chacun a un frère atteint (`Louis*` pour George, `Archie*` pour Liliet) et un
+grand-père paternel atteint (`Charles*`), ce qui donne environ 28 % de chances
+d'être porteur sain (`G = 1`).
+De plus, `P(G_George = 2)` (1,70 %) est presque trois fois supérieure à
+`P(G_Liliet = 2)` (0,58 %) car du côté maternel de George, sa tante `Philippa*`
+présente une déficience auditive (`T_Philippa = 'oui'`), ce qui élève la
+probabilité que `Katherine` soit porteuse, alors que du côté maternel de Liliet,
+`Meghan` est asymptomatique et sans parent atteint connu.
+
+
+Question 2 : Évolution des prédictions sachant en plus `G_Katherine = 0`
+------------------------------------------------------------------------
+On ajoute l'observation `G_Katherine = 0` à `dicT` :
+
+Pour George :
+  - P(G_George = 2 | dicT, G_Katherine=0) = 0,0021  ( 0,21 %, contre  1,70 % en Q1)
+  - P(G_George = 1 | dicT, G_Katherine=0) = 0,2651  (26,51 %, contre 28,49 % en Q1)
+  - P(G_George = 0 | dicT, G_Katherine=0) = 0,7328  (73,28 %, contre 69,81 % en Q1)
+
+Pour Liliet :
+  - P(G_Liliet = 2 | dicT, G_Katherine=0) = 0,0060  ( 0,60 %, contre  0,58 % en Q1)
+  - P(G_Liliet = 1 | dicT, G_Katherine=0) = 0,2858  (28,58 %, contre 27,68 % en Q1)
+  - P(G_Liliet = 0 | dicT, G_Katherine=0) = 0,7082  (70,82 %, contre 71,74 % en Q1)
+
+Analyse de l'évolution :
+1. Impact direct sur George :
+   Katherine étant la mère de George, savoir qu'elle ne porte aucune version
+   défectueuse (`G_Katherine = 0`) implique qu'elle ne peut lui transmettre un
+   allèle muté que par mutation spontanée (`prob_mutation = 0,01`). La
+   probabilité que George ait 2 copies mutées chute donc fortement (divisée par
+   8, de 1,70 % à 0,21 %) et la probabilité qu'il soit totalement sain (`G = 0`)
+   augmente de 69,81 % à 73,28 %. La probabilité `G_George = 1` baisse plus
+   modérément (de 28,49 % à 26,51 %) car disculper Katherine renforce en
+   contrepartie la probabilité que son père `William` soit porteur pour
+   expliquer la déficience auditive de `Louis*`.
+
+2. Impact très faible (mais non nul !) sur Liliet — indépendance conditionnelle
+   et ouverture de V-structure (*explaining away*) :
+   Katherine n'est pas une ancêtre de Liliet (elle appartient à la branche
+   `Michael/Carole` et n'est liée au reste de la famille royale que par ses
+   enfants communs avec `William`).
+   - Si aucun trait des enfants du couple `(William, Katherine)` n'était
+     observé, `G_Katherine` et `G_Liliet` seraient **conditionnellement
+     indépendants** (d-séparés par les collisionneurs `G_George`, `G_Charlotte`,
+     `G_Louis`), et la prédiction pour Liliet ne changerait pas du tout.
+   - En revanche, comme `dicT` contient l'observation des descendants de ce
+     couple — et notamment `T_Louis = 'oui'` — la V-structure
+     `G_William -> G_Louis <- G_Katherine` est **activée (d-connectée)** !
+     Savoir que `G_Katherine = 0` écarte l'hypothèse que Louis ait hérité son
+     gène muté de sa mère Katherine (qui était suspectée à cause de sa sœur
+     `Philippa*`), ce qui rend légèrement plus probable que `William` soit
+     porteur du gène muté. Cette information remonte faiblement vers ses parents
+     `(Charles, Diana)` (effet très amorti car `T_Charles = 'oui'` indiquait
+     déjà fortement que Charles était porteur), puis redescend vers `Harry` et
+     `Liliet`, faisant ainsi très légèrement augmenter le risque pour Liliet
+     (`P(G_Liliet = 1)` passe de 27,68 % à 28,58 % et `P(G_Liliet = 0)` de
+     71,74 % à 70,82 %).

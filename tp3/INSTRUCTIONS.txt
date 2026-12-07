@@ -1,0 +1,95 @@
+================================================================================
+INSTRUCTIONS D'INSTALLATION ET D'EXÉCUTION - TP 3 (Réseaux bayésiens)
+================================================================================
+
+0. ORGANISATION DU DOSSIER tp3/
+-------------------------------
+  tp3/
+  ├── tp3.pdf            # Sujet officiel du TP 3
+  ├── TP3.zip            # Archive originale fournie pour le TP
+  ├── CONFIG.txt         # Commandes Conda/Mamba de référence
+  ├── INSTRUCTIONS.txt   # Ce guide d'installation et de vérification
+  ├── base/              # Code initial non modifié extrait de TP3.zip
+  │   ├── bayesnet.py
+  │   └── genetics.py
+  └── solution/          # Travail complet du TP (code final + réponses)
+      ├── bayesnet.py
+      ├── genetics.py
+      └── reponses.txt
+
+1. PRÉREQUIS ET INSTALLATION DE L'ENVIRONNEMENT
+-----------------------------------------------
+Ce TP utilise Python ainsi que la bibliothèque `pgmpy` (et optionnellement
+`pygraphviz` + Graphviz système pour l'export graphique des réseaux en PNG).
+
+Conformément au fichier `CONFIG.txt`, avec Conda / Mamba / Micromamba :
+
+  conda create -n init-IA python=3.13 -y
+  conda activate init-IA
+  mamba install -c conda-forge pgmpy pygraphviz
+
+(Avec micromamba sous Linux / WSL :
+  micromamba activate init-IA
+  # ou directement :
+  ~/.local/bin/micromamba run -n init-IA python genetics.py
+)
+
+Note : Si `pygraphviz` ou le binaire système `dot` (Graphviz) n'est pas
+installé sur la machine, `genetics.py` intercepte proprement l'erreur et
+exécute malgré tout l'intégralité des vérifications et des inférences.
+
+
+2. EXÉCUTION DES SCRIPTS
+------------------------
+Placez-vous dans le dossier `tp3/solution/` :
+
+  cd tp3/solution
+
+a) Exécuter l'exemple d'illustration du cours (`bayesnet.py`) :
+
+  python bayesnet.py
+
+  -> Construit le réseau bayésien Météo / Accident / Embouteillage / Rendez-vous,
+     exporte le graphe `rv.png` (si Graphviz est présent), puis affiche les
+     résultats d'inférence exacte et d'inférence approchée par échantillonnage.
+
+b) Exécuter le cas d'étude génétique complet (`genetics.py`) :
+
+  python genetics.py
+
+  -> Exécute successivement :
+     - Partie 2 : Définition des distributions de probabilités conditionnelles
+       (`get_probs_gene_ancestor`, `get_probs_trait`, `get_probs_heredity1`,
+       `get_probs_gene`).
+     - Partie 3 (Famille n°1 : Leto, Jessica*, Paul, Alia*) :
+       * Construction et validation du réseau (`model1.check_model() -> True`).
+       * Export du graphe dans `family1.png`.
+       * Question 2 : Inférence exacte de `G_Paul` sachant les traits `T`
+         observés (`T_Leto='non'`, `T_Jessica='oui'`, `T_Paul='non'`,
+         `T_Alia='oui'`).
+       * Question 3 : Inférence exacte de `G_Paul` sachant `T` ainsi que
+         `G_Jessica = 1` et `G_Alia = 2`.
+       * Question 4 : Inférence approchée par échantillonnage à rejet
+         (`BayesianModelSampling.rejection_sample`, 5000 échantillons) dans
+         la configuration de la Question 3.
+     - Partie 4 (Famille n°2 : Famille royale, 14 membres) :
+       * Construction et validation du réseau (`model2.check_model() -> True`).
+       * Export du graphe dans `family2.png`.
+       * Question 1 : Inférence exacte de `G_George` et `G_Liliet` sachant
+         `dicT`.
+       * Question 2 : Inférence exacte de `G_George` et `G_Liliet` sachant
+         `dicT` et `G_Katherine = 0`.
+
+
+3. VÉRIFICATION DES RÉSULTATS ET FICHIERS GÉNÉRÉS
+-------------------------------------------------
+Après l'exécution de `python genetics.py`, vérifiez :
+  1. Que `model1.check_model()` et `model2.check_model()` affichent tous deux
+     `True` dans le terminal.
+  2. Que les tableaux de probabilités s'affichent sans erreur pour la Famille 1
+     (Q2, Q3, Q4) et la Famille 2 (Q1 et Q2 pour George et Liliet), et que les
+     probabilités approchées de Q4 sont très proches des valeurs exactes de Q3.
+  3. Que les images `family1.png` et `family2.png` sont générées dans le dossier
+     courant (lorsque Graphviz / `pygraphviz` est disponible).
+  4. Les réponses détaillées et interprétations des résultats figurent dans le
+     fichier `reponses.txt`.
