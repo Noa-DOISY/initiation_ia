@@ -1,0 +1,81 @@
+========================================================================
+TP 5 - Clustering de documents textuels (Instructions d'exécution)
+========================================================================
+
+1. Organisation du dossier tp5/
+-------------------------------
+  tp5/
+  ├── tp5.pdf          : Sujet officiel du TP 5.
+  ├── TP5.zip          : Archive originale fournie pour le TP.
+  ├── CONFIG.txt       : Commandes Conda/Mamba pour installer les dépendances.
+  ├── INSTRUCTIONS.txt : Ce guide d'utilisation et de vérification.
+  ├── base/            : Code et données initiaux non modifiés extraits de TP5.zip
+  │   ├── kmeans.py
+  │   ├── purity.py
+  │   └── data/Test.csv
+  └── solution/        : Travail complet du TP (code final + réponses)
+      ├── kmeans.py    : Chargement CSV, sous-échantillonnage, BOW + SentenceTransformer,
+      │                  clustering k-Means, réduction PCA 2D et visualisations.
+      ├── purity.py    : Module fourni calculant le score de pureté des clusters.
+      ├── data/Test.csv: Jeu de données de 5 000 commentaires Amazon en anglais.
+      ├── reponses.txt : Réponses détaillées aux questions des parties 1 à 6 du TP.
+      └── plots/       : Dossier créé automatiquement lors de l'exécution (.png).
+
+
+2. Installation et préparation de l'environnement
+-------------------------------------------------
+Conformément au fichier CONFIG.txt, activez l'environnement Conda "init-IA"
+puis installez les bibliothèques nécessaires avec Mamba (ou Conda / pip) :
+
+    conda activate init-IA
+    mamba install -c conda-forge sentence-transformers pandas scikit-learn matplotlib
+
+Note : Lors de la première exécution de la partie 6, la bibliothèque
+`sentence-transformers` téléchargera automatiquement les poids du modèle
+pré-entraîné `thenlper/gte-small` depuis Hugging Face (une connexion Internet
+est donc requise au premier lancement).
+
+
+3. Exécution du programme
+-------------------------
+Placez-vous dans le répertoire `tp5/solution` contenant `kmeans.py`, `purity.py`
+et le sous-dossier `data/`, puis lancez :
+
+    cd tp5/solution
+    python kmeans.py
+
+
+4. Vérification des sorties console et des graphiques générés
+-------------------------------------------------------------
+A. Sorties dans le terminal :
+   1) Chargement & typage : affichage des types des colonnes initiales
+      (`label`, `title`, `text`) avant suppression de `title`.
+   2) Sous-échantillonnage : affichage de la distribution initiale (2 565 avis
+      positifs `1` et 2 435 avis négatifs `0`), puis vérification de la
+      distribution équilibrée après tirage aléatoire (`random_state=42`) :
+      700 avis pour `0` et 700 avis pour `1` (soit 1 400 commentaires).
+   3) Pour chaque représentation (`BOW` puis `thenlper/gte-small`) :
+      - Les scores de similarité cosinus (entre 0 et 1) calculés par
+        `test_preprocess()` entre la phrase de référence et 5 phrases de test.
+      - Pour `NBR_CLUSTER` valant 2 puis 4, et pour chaque pas d'itération
+        `[1, 2, 4, 6, 8, 10]`, les scores de pureté obtenus :
+        * en appliquant k-Means sur toutes les dimensions (`text_data`),
+        * en appliquant k-Means directement sur les 2 composantes principales
+          issues de l'ACP (`text_data_2D`).
+
+B. Graphiques générés dans `./plots/` :
+   1) `./plots/plot_purity.png` :
+      Courbes comparant l'évolution du score de pureté en fonction du nombre
+      d'itérations pour les 8 configurations testées (`BOW` et
+      `thenlper-gte-small`, avec `N=2` et `N=4`, en toutes dimensions et en
+      2D PCA), avec la légende centrée sur la figure.
+   2) `./plots/BOW/` (24 fichiers `.png`) :
+      Nuages de points 2D (ACP) montrant les frontières de décision, les
+      centroïdes (croix blanches), les clusters prédits (couleurs) et les
+      étiquettes réelles (symboles `+` et `o`) à chaque itération `[1,2,4,6,8,10]`
+      pour `N=2` et `N=4`, lorsque k-Means est appris sur toutes les dimensions
+      (`plot_MODEL=BOW_N=..._STEP=....png`) ou directement en 2D
+      (`plot_MODEL=BOW2D_N=..._STEP=..._2D.png`).
+   3) `./plots/thenlper-gte-small/` (24 fichiers `.png`) :
+      Mêmes visualisations 2D pour les représentations neuronales produites
+      par `SentenceTransformer("thenlper/gte-small")`.
