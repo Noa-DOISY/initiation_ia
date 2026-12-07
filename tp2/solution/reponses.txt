@@ -15,8 +15,8 @@ Question 1 :
   1. Or(ColMustard, ProfPlum, MsScarlet) : il y a un coupable parmi les trois personnages.
   2. Or(ballroom, kitchen, library) : le crime a eu lieu dans l'une des trois pièces.
   3. Or(knife, revolver, wrench) : l'une des trois armes a été utilisée.
-  4. And(Not(ColMustard), Not(kitchen), Not(revolver)) : les trois cartes initiales en main (qui ne sont donc pas dans l'enveloppe). (Note : si l'on compte séparément ces 3 littéraux conjoints, cela représente 9 propositions élémentaires au total.)
-  5. Or(Not(MsScarlet), Not(library), Not(wrench)) : carte inconnue montrée par un adversaire lors d'une suggestion (au moins l'une de ces trois cartes n'est pas dans l'enveloppe).
+  4. And(Not(ColMustard), Not(kitchen), Not(revolver)) : les trois cartes initiales en main (qui ne sont donc pas dans l'enveloppe).
+  5. Or(Not(MsScarlet), Not(library), Not(wrench)) : carte inconnue montrée par un adversaire lors d'une suggestion.
   6. Not(ProfPlum) : carte connue permettant d'innocenter ProfPlum.
   7. Not(ballroom) : carte connue permettant d'exclure la salle de bal (ballroom).
 
@@ -25,7 +25,7 @@ Après exécution de `python clue.py -c` (vérification de modèles / model chec
   MsScarlet: YES
   library: YES
   knife: YES
-C'est-à-dire : Miss Scarlet (Mademoiselle Rose), dans la bibliothèque (library), avec le couteau (knife).
+C'est-à-dire : Mademoiselle Rose (MsScarlet), dans la bibliothèque (library), avec le couteau (knife).
 
 
 Partie 2 : Résolution d'énigmes (Chevaliers et Valets - puzzle.py)
@@ -36,7 +36,7 @@ Pour chaque personnage X, on encode les règles du problème par :
 - (XChevalier ∨ XValet) ∧ ¬(XChevalier ∧ XValet)
 - Si X prononce une phrase P : (XChevalier => P) ∧ (XValet => ¬P)
 
-Solutions obtenues avec `python puzzle.py -c` :
+Solutions obtenues avec `python puzzle.py -c` (et identiques avec `python puzzle.py -r`) :
 
 Enigme 1 :
   - Modélisation : A affirme (AValet ∨ BValet), B ne dit rien.
@@ -58,8 +58,38 @@ Enigme 3 :
     C est un chevalier
 
 Enigme 4 :
-  - Modélisation : A dit soit "Je suis un chevalier", soit "Je suis un valet". B affirme que A a dit "Je suis un valet" (ce qui est impossible aussi bien pour un chevalier que pour un valet, donc B ment). B affirme aussi CValet (faux, donc C est chevalier), et C affirme AChevalier (vrai, donc A est chevalier).
+  - Modélisation : A dit soit "Je suis un chevalier", soit "Je suis un valet". B affirme que A a dit "Je suis un valet" (or ni un chevalier ni un valet ne peut prononcer cette phrase, donc B ment et est un valet). B affirme aussi CValet (faux, donc C est chevalier), et C affirme AChevalier (vrai, donc A est chevalier).
   - Solution trouvée :
     A est un chevalier
     B est un valet
     C est un chevalier
+
+
+Partie 3 : Mise en œuvre de la résolution (logic.py)
+----------------------------------------------------
+
+Question 1 :
+Toutes les fonctions nécessaires à la conversion en Forme Normale Conjonctive (CNF) et à l'inférence par résolution ont été implémentées et testées avec succès :
+
+1. `rm_biconditionals(proposition)` :
+   Remplace récursivement chaque équivalence `A <=> B` par `(A => B) ∧ (B => A)`.
+   Fonctionnement vérifié sur `prop1` dans `test-resolution.py`.
+
+2. `rm_implications(proposition)` :
+   Remplace récursivement chaque implication `A => B` par `¬A ∨ B`.
+   Fonctionnement vérifié via `test-resolution.py`, `clue.py -r` et `puzzle.py -r`.
+
+3. `mv_not(proposition)` :
+   Fait descendre les négations jusqu'aux littéraux en appliquant les lois de De Morgan (`¬(A ∧ B)` devient `¬A ∨ ¬B`, `¬(A ∨ B)` devient `¬A ∧ ¬B`) et élimine les doubles négations (`¬(¬A)` devient `A`).
+   Fonctionnement vérifié sur les expressions imbriquées de `test-resolution.py` (notamment `¬(¬(P1))`).
+
+4. `convert_to_CNF(proposition)` :
+   Enchaîne `rm_biconditionals`, `rm_implications`, `mv_not`, `flatten`, `apply_distribution` puis `flatten`.
+   Toutes les formules affichées par `python test-resolution.py` correspondent exactement aux résultats attendus en commentaires dans le fichier de test.
+
+5. `resolve(c1, c2)` et `resolution_inference(knowledge, query)` :
+   Démontre par l'absurde `KB |= alpha` en convertissant `KB ∧ ¬alpha` en clauses CNF, en filtrant les clauses tautologiques (`X ∨ ¬X`), puis en résolvant itérativement les nouvelles paires de clauses jusqu'à obtenir la clause vide `Empty()` (`True`) ou la saturation sans nouvelle clause (`False`).
+   Fonctionnement intégralement validé sur :
+   - `python test-resolution.py` -> retourne `True` sur le dernier test d'inférence ;
+   - `python clue.py -r` -> retrouve exactement `MsScarlet: YES`, `library: YES`, `knife: YES` ;
+   - `python puzzle.py -r` -> retrouve exactement les mêmes solutions que `-c` sur les 4 énigmes.
