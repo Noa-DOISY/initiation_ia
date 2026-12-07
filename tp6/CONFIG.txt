@@ -1,0 +1,2 @@
+conda activate init-IA
+mamba install -c conda-forge pytorch torchvision
