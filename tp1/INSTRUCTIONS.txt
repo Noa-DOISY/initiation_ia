@@ -1,0 +1,129 @@
+========================================================================
+TP 1 - Recherche de solutions dans un labyrinthe (INSTRUCTIONS)
+========================================================================
+
+1. ORGANISATION DU DOSSIER tp1/
+-------------------------------
+Le dossier tp1/ est organisé de la manière suivante :
+
+  tp1/
+  ├── tp1.pdf            # Sujet officiel du TP 1
+  ├── TP1.zip            # Archive originale fournie pour le TP
+  ├── config.txt         # Commandes Conda de référence pour l'environnement
+  ├── INSTRUCTIONS.txt   # Ce guide d'installation et d'utilisation
+  ├── base/              # Code et labyrinthes initiaux non modifiés
+  │   ├── maze.py
+  │   └── maze1.txt ... maze5.txt
+  └── solution/          # Travail complet du TP (code final + réponses)
+      ├── maze.py        # Implémentation DFS (-d), BFS (-b) et A* (-a)
+      ├── maze1.txt ... maze5.txt
+      └── reponses.txt   # Réponses détaillées aux questions du sujet
+
+
+2. CONFIGURATION DE L'ENVIRONNEMENT PYTHON
+------------------------------------------
+Le programme utilise uniquement la bibliothèque standard de Python (`argparse`),
+ainsi que `pillow` (`PIL`) pour générer l'image `maze.png` du labyrinthe résolu.
+
+Option A - Avec Conda (procédure de config.txt) :
+  # Première installation (une seule fois) :
+  conda create --name init-IA python=3.11
+  conda init
+  # Ouvrir un nouveau terminal bash si nécessaire, puis :
+  conda activate init-IA
+  conda install -c conda-forge mamba
+  conda install pillow
+
+  # À chaque nouvelle séance :
+  conda activate init-IA
+
+Option B - Avec Python 3 standard / venv et pip :
+  pip install pillow
+
+
+3. EXÉCUTION DU PROJET
+----------------------
+Placez-vous dans le dossier contenant la solution :
+
+  cd tp1/solution
+
+Toutes les commandes ci-dessous s'exécutent depuis `tp1/solution` (remplacez
+`python` par `python3` selon votre système).
+
+
+4. COMMANDES À TESTER ET RÉSULTATS ATTENDUS
+-------------------------------------------
+
+A) Afficher l'aide en ligne de commande :
+   Commande :
+     python maze.py --help
+
+   Sortie attendue :
+     usage: maze.py [-h] [-d | -b | -a] maze.txt
+
+     Search a solution in a maze.
+
+     positional arguments:
+       maze.txt             text file with a description of a maze
+
+     options:
+       -h, --help           show this help message and exit
+       -d, --depth-first    depth first search
+       -b, --breadth-first  breadth first search
+       -a, --a-star         A* search
+
+B) Parcours en profondeur (comportement par défaut ou option -d / --depth-first) :
+   Commandes :
+     python maze.py maze2.txt
+     python maze.py -d maze2.txt
+
+   Résultat attendu :
+     - Affichage du labyrinthe initial puis du chemin trouvé (`*`) dans le terminal
+     - States Explored: 194
+     - Génération du fichier image `maze.png` (chemin en jaune, cases explorées en rouge)
+
+C) Parcours en largeur (option -b / --breadth-first) :
+   Commande :
+     python maze.py -b maze2.txt
+
+   Résultat attendu :
+     - States Explored: 77
+     - Mise à jour de `maze.png` avec le plus court chemin
+
+D) Recherche heuristique A* (option -a / --a-star) :
+   Commande :
+     python maze.py -a maze2.txt
+
+   Résultat attendu :
+     - States Explored: 59
+     - Mise à jour de `maze.png` avec le plus court chemin et moins de cases explorées
+
+E) Vérifier l'optimalité sur maze3.txt (comparaison DFS vs BFS / A*) :
+   Commandes :
+     python maze.py -d maze3.txt   # States Explored: 17 (grand détour de 16 pas à droite)
+     python maze.py -b maze3.txt   # States Explored:  6 (chemin optimal de 4 pas à gauche)
+     python maze.py -a maze3.txt   # States Explored:  5 (chemin optimal de 4 pas à gauche)
+
+F) Vérifier l'exclusivité mutuelle des options :
+   Commande :
+     python maze.py -b -a maze2.txt
+
+   Résultat attendu :
+     Erreur argparse indiquant que `-a/--a-star` ne peut pas être combiné avec
+     `-b/--breadth-first`.
+
+
+5. TABLEAU DE VÉRIFICATION COMPLÈTE SUR LES 5 LABYRINTHES
+---------------------------------------------------------
+Valeurs attendues pour "States Explored" (et longueur du chemin trouvé) :
+
+  Labyrinthe | -d (Profondeur)       | -b (Largeur)          | -a (A*)
+  -----------+-----------------------+-----------------------+-----------------------
+  maze1.txt  |  11 (longueur : 10)   |  11 (longueur : 10)   |  11 (longueur : 10)
+  maze2.txt  | 194 (longueur : 30)   |  77 (longueur : 30)   |  59 (longueur : 30)
+  maze3.txt  |  17 (longueur : 16)*  |   6 (longueur :  4)   |   5 (longueur :  4)
+  maze4.txt  |  63 (longueur : 54)   | 175 (longueur : 54)   | 145 (longueur : 54)
+  maze5.txt  | 295 (longueur : 86)   | 170 (longueur : 86)   | 153 (longueur : 86)
+
+  (* Sur maze3.txt, le parcours en profondeur trouve un chemin non optimal de
+     16 déplacements contre 4 pour BFS et A*.)
