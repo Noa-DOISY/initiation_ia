@@ -8,6 +8,9 @@ def launch(args):
     env = Game.getEnv(args.game, show=True)
 
     state, info = env.reset()
+    # Discrétisation de l'état continu pour CartPole
+    if args.game == Game.cart:
+        state = Game.discretizeState(state)
 
     agent = None
     if args.ai:
@@ -25,6 +28,8 @@ def launch(args):
         else:
             action = agent.get_determinist_action(state)# choose action according to a learned policy
         state, reward, terminated, truncated, info = env.step(action)
+        if args.game == Game.cart:
+            state = Game.discretizeState(state)
 
         episode_over = terminated or truncated
     env.close()

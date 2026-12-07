@@ -40,12 +40,17 @@ def learn(args):
 
     for episode in tqdm(range(args.n_episodes)):
         state, info = env.reset()
+        # Discrétisation de l'état continu pour CartPole afin qu'il serve de clé dans q_values
+        if args.game == Game.cart:
+            state = Game.discretizeState(state)
         done = False
 
         # play one episode
         while not done:
             action = agent.get_action(state)
             next_state, reward, terminated, truncated, info = env.step(action)
+            if args.game == Game.cart:
+                next_state = Game.discretizeState(next_state)
 
             # update the agent
             agent.update_q_value(state, action, reward, next_state)
