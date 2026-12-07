@@ -1,0 +1,28 @@
+TP 2 - Connaissances en logique des propositions
+================================================
+
+Partie 1 : Découverte du code fourni (Cluedo - clue.py)
+-------------------------------------------------------
+
+Question 1 :
+- Nombre de symboles de propositions définis : 9 symboles au total :
+  * 3 personnages : ColMustard, ProfPlum, MsScarlet
+  * 3 lieux (pièces) : ballroom, kitchen, library
+  * 3 armes : knife, revolver, wrench
+
+- Nombre de phrases dans la base de connaissances (knowledge) :
+  La base de connaissances `knowledge` est une conjonction (`And`) qui contient 7 phrases (propositions ajoutées dans `knowledge.conjuncts`) :
+  1. Or(ColMustard, ProfPlum, MsScarlet) : il y a un coupable parmi les trois personnages.
+  2. Or(ballroom, kitchen, library) : le crime a eu lieu dans l'une des trois pièces.
+  3. Or(knife, revolver, wrench) : l'une des trois armes a été utilisée.
+  4. And(Not(ColMustard), Not(kitchen), Not(revolver)) : les trois cartes initiales en main (qui ne sont donc pas dans l'enveloppe). (Note : si l'on compte séparément ces 3 littéraux conjoints, cela représente 9 propositions élémentaires au total.)
+  5. Or(Not(MsScarlet), Not(library), Not(wrench)) : carte inconnue montrée par un adversaire lors d'une suggestion (au moins l'une de ces trois cartes n'est pas dans l'enveloppe).
+  6. Not(ProfPlum) : carte connue permettant d'innocenter ProfPlum.
+  7. Not(ballroom) : carte connue permettant d'exclure la salle de bal (ballroom).
+
+Question 2 :
+Après exécution de `python clue.py -c` (vérification de modèles / model checking), la combinaison de cartes trouvée satisfaisant la base de connaissances est :
+  MsScarlet: YES
+  library: YES
+  knife: YES
+C'est-à-dire : Miss Scarlet (Mademoiselle Rose), dans la bibliothèque (library), avec le couteau (knife).
