@@ -258,23 +258,110 @@ class Biconditional(Sentence):
     def symbols(self):
         return set.union(self.left.symbols(), self.right.symbols())
 
+
 def rm_biconditionals(proposition):
     """Replace biconditionals with implications"""
-    if isinstance(proposition, Not):
+    if isinstance(proposition, Biconditional):  # Si c'est une équivalence A <=> B
+        gauche = rm_biconditionals(proposition.left)
+        droite = rm_biconditionals(proposition.right)
+        return And(Implication(gauche, droite), Implication(droite, gauche))
+
+    elif isinstance(proposition, Not):  # Si c'est une négation
         return Not(rm_biconditionals(proposition.operand))
-    # elif isinstance(proposition, And):
-    raise NotImplementedError
-    # TODO
+
+    elif isinstance(proposition, And):  # Si c'est un ET
+        propositions = []
+        for p in proposition.conjuncts:
+            propositions.append(rm_biconditionals(p))
+        return And(*propositions)
+
+    elif isinstance(proposition, Or):  # Si c'est un OU
+        propositions = []
+        for p in proposition.disjuncts:
+            propositions.append(rm_biconditionals(p))
+        return Or(*propositions)
+
+    elif isinstance(proposition, Implication):  # Si c'est une implication
+        gauche = rm_biconditionals(proposition.antecedent)
+        droite = rm_biconditionals(proposition.consequent)
+        return Implication(gauche, droite)
+
+    else:
+        return proposition  # Symbole ou clause vide
+
 
 def rm_implications(proposition):
     """Replace implications A=>B with the rule ¬A∨B"""
-    raise NotImplementedError
-    # TODO
+    if isinstance(proposition, Implication):  # A => B devient ¬A ∨ B
+        gauche = rm_implications(proposition.antecedent)
+        droite = rm_implications(proposition.consequent)
+        return Or(Not(gauche), droite)
+
+    elif isinstance(proposition, Not):
+        return Not(rm_implications(proposition.operand))
+
+    elif isinstance(proposition, And):
+        contenus = []
+        for p in proposition.conjuncts:
+            contenus.append(rm_implications(p))
+        return And(*contenus)
+
+    elif isinstance(proposition, Or):
+        contenus = []
+        for p in proposition.disjuncts:
+            contenus.append(rm_implications(p))
+        return Or(*contenus)
+
+    else:
+        return proposition
+
 
 def mv_not(proposition):
     """move negations inside with de Morgan rules and remove double negations"""
-    raise NotImplementedError
-    # TODO
+    if isinstance(proposition, Not):
+        operande = proposition.operand
+
+        # Élimination de la double négation : ¬(¬A) devient A
+        if isinstance(operande, Not):
+            return mv_not(operande.operand)
+
+        # Première loi de De Morgan : ¬(A ∧ B) devient (¬A ∨ ¬B)
+        elif isinstance(operande, And):
+            propositions = []
+            for p in operande.conjuncts:
+                propositions.append(mv_not(Not(p)))
+            return Or(*propositions)
+
+        # Seconde loi de De Morgan : ¬(A ∨ B) devient (¬A ∧ ¬B)
+        elif isinstance(operande, Or):
+            propositions = []
+            for p in operande.disjuncts:
+                propositions.append(mv_not(Not(p)))
+            return And(*propositions)
+
+        else:
+            return proposition
+
+    elif isinstance(proposition, And):
+        propositions = []
+        for p in proposition.conjuncts:
+            propositions.append(mv_not(p))
+        return And(*propositions)
+
+    elif isinstance(proposition, Or):
+        propositions = []
+        for p in proposition.disjuncts:
+            propositions.append(mv_not(p))
+        return Or(*propositions)
+
+    elif isinstance(proposition, Implication):
+        return Implication(mv_not(proposition.antecedent), mv_not(proposition.consequent))
+
+    elif isinstance(proposition, Biconditional):
+        return Biconditional(mv_not(proposition.left), mv_not(proposition.right))
+
+    else:
+        return proposition
 
 
 def get_sort_key(element):
@@ -373,8 +460,14 @@ def apply_distribution(proposition):
 
 def convert_to_CNF(proposition):
     """Convert proposition into Conjonctive Normal Form"""
-    raise NotImplementedError
-    # TODO
+    proposition = rm_biconditionals(proposition)  # 1. Remplacer les équivalences (<=>)
+    proposition = rm_implications(proposition)    # 2. Remplacer les implications (=>)
+    proposition = mv_not(proposition)             # 3. Faire descendre les négations (De Morgan)
+    proposition = flatten(proposition)            # 4. Aplatir et trier avant distribution
+    proposition = apply_distribution(proposition) # 5. Distribuer les OU sur les ET
+    proposition = flatten(proposition)            # 6. Aplatir et trier les clauses finales
+    return proposition
+
 
 def resolve(c1, c2):
     """Apply resolution inference to two clauses, assuming they are sorted with get_sort_key."""
@@ -463,4 +556,3 @@ def model_check(knowledge, query):
 
     # Check that knowledge entails query
     return check_all(knowledge, query, symbols, dict())
-
